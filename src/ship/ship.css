@@ -1,0 +1,127 @@
+/* Straight board look for the Shiptalkers pages. Everything is scoped under .ship. */
+
+.ship {
+  --color-ink: #ffffff;
+  --color-surface: #ffffff;
+  --color-fg: #04250f;
+  --color-fg-soft: #04250f;
+  --color-muted: #48604f;
+  --color-subtle: #48604f;
+  --color-line: #04250f;
+  --color-line-strong: #04250f;
+  --color-accent: #1fc46a;
+  --font-sans: 'Sofia Sans Variable', system-ui, sans-serif;
+  --g: 18px;
+
+  color-scheme: light;
+  background: #ffffff;
+  color: #04250f;
+  font-family: 'Sofia Sans Variable', system-ui, sans-serif;
+  min-height: 100vh;
+}
+
+@media (min-width: 640px) {
+  .ship { --g: 32px; }
+}
+
+@media (min-width: 1024px) {
+  .ship { --g: 48px; }
+}
+
+.ship .display {
+  font-family: 'Sofia Sans Extra Condensed Variable', sans-serif;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 0.8;
+}
+
+.ship :focus-visible {
+  outline: 3px solid #04250f;
+  outline-offset: 2px;
+}
+
+.ship .on-dark {
+  background: #04250f;
+  color: #ffffff;
+}
+
+.ship .on-dark :focus-visible {
+  outline-color: #1fc46a;
+}
+
+html:has(.ship),
+html:has(.ship) body {
+  background: #ffffff;
+  color: #04250f;
+  scroll-behavior: smooth;
+}
+
+/* Masthead: the wordmark runs nearly the full width. 390px gives 98px, 1280px gives 330px. */
+.ship .masthead {
+  font-size: clamp(60px, calc(-3.7px + 26.07vw), 370px);
+  padding-bottom: 0.24em;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+/*
+ * Page layout. Phone is one flex column so the tab bar can stick. The team and public pages are
+ * then placed by grid areas on desktop. The side column is one aside, flush to the right edge.
+ */
+.ship .split {
+  display: flex;
+  flex-direction: column;
+  row-gap: 40px;
+}
+
+.ship .split-team { row-gap: 0; }
+
+.ship .a-aside { display: contents; }
+.ship .a-next { order: 0; }
+.ship .a-tabs {
+  order: 1;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #ffffff;
+  border-bottom: 3px solid #04250f;
+  margin-inline: calc(var(--g) * -1);
+  padding-inline: var(--g);
+}
+.ship .a-main { order: 3; min-width: 0; }
+.ship .a-cost { order: 4; margin-inline: calc(var(--g) * -1); }
+.ship .a-bio { order: 0; padding-top: 28px; }
+.ship .a-code { order: 1; margin-inline: calc(var(--g) * -1); }
+.ship .split-public .a-main { order: 2; }
+.ship .a-foot { order: 9; }
+.ship .split-team .a-next { margin-inline: calc(var(--g) * -1); }
+.ship #who-picker { scroll-margin-top: 84px; }
+
+@media (min-width: 1024px) {
+  .ship .split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 420px;
+    column-gap: 56px;
+    row-gap: 0;
+    align-items: stretch;
+  }
+  .ship .split-team { grid-template-areas: "tabs tabs" "main aside" "foot foot"; }
+  .ship .split-public { grid-template-areas: "bio code" "main code"; }
+
+  .ship .a-aside {
+    display: flex;
+    flex-direction: column;
+    grid-area: aside;
+    margin-right: calc(var(--g) * -1);
+  }
+  .ship .split-team .a-next { margin-inline: 0; }
+  .ship .split-team .a-cost { flex: 1; margin-inline: 0; }
+  .ship .split-team .a-tabs { grid-area: tabs; position: static; order: 0; }
+  .ship .split-team .a-main { padding-bottom: 48px; }
+  .ship .split-team .a-main { grid-area: main; order: 0; padding-top: 40px; }
+  .ship .a-foot { grid-area: foot; order: 0; }
+
+  .ship .split-public .a-bio { grid-area: bio; order: 0; padding-top: 48px; }
+  .ship .split-public .a-main { grid-area: main; order: 0; padding-top: 48px; }
+  .ship .split-public .a-code { grid-area: code; order: 0; margin: 0 calc(var(--g) * -1) 0 0; }
+}

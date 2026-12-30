@@ -277,7 +277,7 @@ const b64urlToBytes = (s: string) => {
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
 }
 
-async function verifyAccessJwt(token: string, team: string, aud: string): Promise<string | null> {
+export async function verifyAccessJwt(token: string, team: string, aud: string): Promise<string | null> {
   try {
     const [h, p, sig] = token.split('.')
     if (!h || !p || !sig) return null

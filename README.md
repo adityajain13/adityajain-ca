@@ -32,6 +32,7 @@ npm run lint
 | `/atlas`, `/vibething`, `/genre`, `/paladins`, `/travel`, `/meals` | Project pages |
 | `/cal` | Calendar page. `/cal/calendar.ics` is fetched from the [holidays](https://github.com/adityajain13/holidays) repo and cached for an hour. |
 | `/dates` | Public page for the date tracker. `/dates/log` and `/dates/edit` are the private, signed-in app. |
+| `/shiptalkers` | Team page. The intro is public; team details open with a team code. `/shiptalkers/edit` is the editor, for approved emails only. |
 
 The apps themselves are separate Workers on more specific routes, so they win over this site's `/*`:
 [`/travelplanner`](https://github.com/adityajain13/TravelPlanner) and [`/provisions`](https://github.com/adityajain13/atlas-provisions).

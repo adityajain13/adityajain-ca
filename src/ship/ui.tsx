@@ -1,0 +1,345 @@
+import { useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { btnDanger, btnIcon, btnText, hintText, labelText, tag } from './styles'
+import { MONTHS, SHORT_MONTHS, mapsLink, parseKey } from './lib'
+
+// Shared controls for the Shiptalkers pages. Buttons and switches are custom: no native selects or checkboxes.
+
+export function Segmented<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  allowClear = false,
+  disabled = false,
+}: {
+  label: string
+  options: readonly { value: T; label: string }[]
+  value: T | null
+  onChange: (next: T | null) => void
+  /** Tapping the chosen option again clears it. */
+  allowClear?: boolean
+  disabled?: boolean
+}) {
+  return (
+    <div role="group" aria-label={label} className="grid grid-cols-3 border-2 border-line bg-ink">
+      {options.map((o, i) => {
+        const pressed = value === o.value
+        return (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={pressed}
+            disabled={disabled}
+            onClick={() => onChange(pressed && allowClear ? null : o.value)}
+            className={`min-h-12 px-3 text-[18px] transition disabled:opacity-40 ${i > 0 ? 'border-l-2 border-line' : ''} ${
+              pressed ? 'bg-accent font-bold text-[#04250f]' : 'font-semibold text-fg hover:bg-surface'
+            }`}
+          >
+            {o.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export function Switch({
+  label,
+  ariaLabel,
+  hint,
+  checked,
+  onChange,
+  disabled = false,
+}: {
+  label: string
+  ariaLabel?: string
+  hint?: string
+  checked: boolean
+  onChange: (next: boolean) => void
+  disabled?: boolean
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div className="flex min-w-0 flex-col">
+        <span className="text-[16px] text-fg">{label}</span>
+        {hint ? <span className={hintText}>{hint}</span> : null}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={ariaLabel ?? label}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className="flex min-h-11 min-w-16 shrink-0 items-center justify-center disabled:opacity-40"
+      >
+        <span
+          aria-hidden="true"
+          className={`relative block h-7 w-14 border-2 border-line transition-colors ${checked ? 'bg-accent' : 'bg-ink'}`}
+        >
+          <span
+            className={`absolute top-0.5 left-0.5 block size-5 bg-line transition-transform ${checked ? 'translate-x-7' : ''}`}
+          />
+        </span>
+      </button>
+    </div>
+  )
+}
+
+/** A text-like input with its label. The input goes inside the children. */
+export function Field({
+  label,
+  hint,
+  children,
+  className = '',
+}: {
+  label: string
+  hint?: string
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <label className={`flex flex-col gap-1.5 ${className}`}>
+      <span className={labelText}>{label}</span>
+      {children}
+      {hint ? <span className={hintText}>{hint}</span> : null}
+    </label>
+  )
+}
+
+/** A group of controls (segmented buttons, chips) with a visible label. */
+export function GroupField({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className={labelText}>{label}</span>
+      {children}
+      {hint ? <span className={hintText}>{hint}</span> : null}
+    </div>
+  )
+}
+
+/**
+ * Always takes up its line, so showing a message never shifts the page. Errors are red.
+ * On a dark panel, pass onDark for a red that reads on green-black.
+ */
+export function ErrorLine({
+  message,
+  className = '',
+  onDark = false,
+}: {
+  message: string
+  className?: string
+  onDark?: boolean
+}) {
+  return (
+    <p
+      role="status"
+      aria-live="polite"
+      className={`min-h-6 text-[16px] font-semibold ${onDark ? 'text-[#ffb4ab]' : 'text-[#b42318]'} ${className}`}
+    >
+      {message}
+    </p>
+  )
+}
+
+const URL_PATTERN = /https?:\/\/[^\s<>"']+/g
+
+function linkify(text: string): ReactNode[] {
+  const out: ReactNode[] = []
+  let last = 0
+  for (const match of text.matchAll(URL_PATTERN)) {
+    const start = match.index ?? 0
+    // Keep trailing punctuation out of the link.
+    const url = match[0].replace(/[.,;:!?)\]]+$/, '')
+    out.push(text.slice(last, start))
+    out.push(
+      <a
+        key={start}
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="font-semibold text-fg underline underline-offset-4 hover:text-muted"
+      >
+        {url}
+      </a>,
+    )
+    last = start + url.length
+  }
+  out.push(text.slice(last))
+  return out
+}
+
+/** Text with line breaks kept and web addresses turned into links. Built as React nodes, never as HTML. */
+export function TextBody({ text, className = '' }: { text: string; className?: string }) {
+  return <div className={`leading-relaxed whitespace-pre-line ${className}`}>{linkify(text)}</div>
+}
+
+export function TabBar<T extends string>({
+  id,
+  label,
+  tabs,
+  value,
+  onChange,
+  className = '',
+}: {
+  id: string
+  label: string
+  tabs: readonly { id: T; label: string }[]
+  value: T
+  onChange: (tab: T) => void
+  className?: string
+}) {
+  const refs = useRef<(HTMLButtonElement | null)[]>([])
+
+  const move = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const last = tabs.length - 1
+    let next = -1
+    if (e.key === 'ArrowRight') next = index === last ? 0 : index + 1
+    else if (e.key === 'ArrowLeft') next = index === 0 ? last : index - 1
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = last
+    const target = tabs[next]
+    if (!target) return
+    e.preventDefault()
+    onChange(target.id)
+    refs.current[next]?.focus()
+  }
+
+  return (
+    <div role="tablist" aria-label={label} className={className}>
+      {tabs.map((t, i) => {
+        const selected = t.id === value
+        return (
+          <button
+            key={t.id}
+            ref={(el) => {
+              refs.current[i] = el
+            }}
+            id={`${id}-tab-${t.id}`}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            aria-controls={`${id}-panel-${t.id}`}
+            tabIndex={selected ? 0 : -1}
+            onClick={() => onChange(t.id)}
+            onKeyDown={(e) => move(e, i)}
+            className={`relative min-h-14 min-w-0 flex-1 px-2 text-[18px] transition ${
+              selected ? 'font-bold text-fg' : 'font-semibold text-muted hover:text-fg'
+            }`}
+          >
+            {t.label}
+            {selected ? <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1.5 bg-accent" /> : null}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export function TabPanel({ id, tab, children }: { id: string; tab: string; children: ReactNode }) {
+  return (
+    <div role="tabpanel" id={`${id}-panel-${tab}`} aria-labelledby={`${id}-tab-${tab}`} tabIndex={0} className="outline-none">
+      {children}
+    </div>
+  )
+}
+
+/**
+ * The date as a big display block. A regatta gets the large day over the month.
+ * Other events get a smaller day. A month-only date shows the month alone.
+ */
+export function DateBlock({ date, variant = 'event' }: { date: string; variant?: 'regatta' | 'event' }) {
+  const { m, d } = parseKey(date)
+  const month = SHORT_MONTHS[m - 1]
+  if (d === null) {
+    return (
+      <div aria-hidden="true" className="display text-[64px] sm:text-[92px]">
+        {month}
+      </div>
+    )
+  }
+  if (variant === 'regatta') {
+    return (
+      <div aria-hidden="true" className="display">
+        <div className="text-[108px] sm:text-[150px]">{d}</div>
+        <div className="mt-2 text-[34px] sm:text-[44px]">{MONTHS[m - 1]}</div>
+      </div>
+    )
+  }
+  return (
+    <div aria-hidden="true" className="display">
+      <div className="text-[56px] sm:text-[72px]">{d}</div>
+      <div className="mt-1 text-[24px] sm:text-[30px]">{month}</div>
+    </div>
+  )
+}
+
+export function Tag({ children }: { children: ReactNode }) {
+  return <span className={tag}>{children}</span>
+}
+
+export function PlaceLink({ place, className = '' }: { place: string; className?: string }) {
+  if (!place) return null
+  return (
+    <a
+      href={mapsLink(place)}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`text-[17px] text-fg underline underline-offset-4 transition-colors hover:text-muted ${className}`}
+    >
+      {place}
+    </a>
+  )
+}
+
+export function ConfirmDelete({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <span className="flex flex-wrap items-center gap-1 text-[16px] text-fg">
+      Delete?
+      <button type="button" className={btnDanger} onClick={onConfirm}>
+        Yes
+      </button>
+      <button type="button" className={btnText} onClick={onCancel}>
+        No
+      </button>
+    </span>
+  )
+}
+
+export function Stepper({
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  value: number
+  min: number
+  max: number
+  onChange: (next: number) => void
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        aria-label="Remove one person"
+        disabled={value <= min}
+        onClick={() => onChange(value - 1)}
+        className={btnIcon}
+      >
+        −
+      </button>
+      <span aria-live="polite" className="min-w-12 text-center text-[24px] font-bold tabular-nums">
+        {value}
+      </span>
+      <button
+        type="button"
+        aria-label="Add one person"
+        disabled={value >= max}
+        onClick={() => onChange(value + 1)}
+        className={btnIcon}
+      >
+        +
+      </button>
+    </div>
+  )
+}

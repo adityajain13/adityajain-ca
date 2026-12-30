@@ -10,5 +10,7 @@
     "not_found_handling": "404-page"
   },
   "kv_namespaces": [{ "binding": "DATES_KV" }],
+  "durable_objects": { "bindings": [{ "name": "SHIP_STORE", "class_name": "ShipStore" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ShipStore"] }],
   "keep_vars": true
 }

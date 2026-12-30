@@ -7,6 +7,8 @@
 //   adityajain.ca/paladins      → Paladins (Crusader Kings III mod) page
 //   adityajain.ca/cal           → calendar page; /cal/calendar.ics is the feed, served live
 //                                 from the adityajain13/holidays repo
+//   adityajain.ca/shiptalkers   → Team page (worker/ship.ts). /shiptalkers/edit is the editor for
+//                                 approved emails. Its data lives in the ShipStore Durable Object.
 //   adityajain.ca/dates         → Date Tracker page. /dates/log and /dates/edit open the
 //                                 private app, /dates/api/* is its API and /dates/auth/* its
 //                                 sign-in (worker/dates.ts). Cloudflare Access protects
@@ -17,8 +19,11 @@
 // subscribed to it may not follow redirects.
 
 import { handleDatesApi, handleDatesAuth, type DatesEnv } from './dates'
+import { handleShip, type ShipEnv } from './ship'
 
-interface Env extends DatesEnv {
+export { ShipStore } from './ship'
+
+interface Env extends DatesEnv, ShipEnv {
   ASSETS: { fetch(request: Request): Promise<Response> }
 }
 
@@ -69,6 +74,9 @@ async function serveSite(request: Request, env: Env, url: URL): Promise<Response
 
   // The built private-app folder isn't a page of its own.
   if (first === DATES_APP.slice(1, -1)) return Response.redirect(new URL('/dates/log', url).toString(), 301)
+
+  if (first === 'shiptalkers') return handleShip(request, env, url)
+  if (first === 'shiptalkers-edit') return Response.redirect(new URL(`/shiptalkers/edit${url.search}`, url).toString(), 301)
 
   if (!isPage(first)) return env.ASSETS.fetch(request)
 

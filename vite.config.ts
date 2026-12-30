@@ -21,6 +21,8 @@ export default defineConfig({
         meals: page('./meals/index.html'),
         paladins: page('./paladins/index.html'),
         datesApp: page('./dates-app/index.html'),
+        shiptalkers: page('./shiptalkers/index.html'),
+        shiptalkersEdit: page('./shiptalkers-edit/index.html'),
       },
     },
   },
