@@ -10,6 +10,7 @@ import { CostsEditor } from './editor/Costs'
 import { PaymentsEditor } from './editor/Payments'
 import { RosterEditor } from './editor/Roster'
 import { RaceDayEditor } from './editor/RaceDay'
+import { ConnectorEditor } from './editor/Connector'
 import { SaveBar } from './editor/SaveBar'
 import { useDoc } from './editor/useDoc'
 import { EDIT_TABS, EDIT_TAB_IDS, type EditTab } from './editor/shared'
@@ -89,7 +90,7 @@ function Editing({ email, doc, rsvps }: Pick<Extract<EditData, { state: 'ready' 
           tabs={EDIT_TABS}
           value={tab}
           onChange={setTab}
-          className="grid grid-cols-3 border-b-[3px] border-line sm:flex sm:overflow-x-auto [&>button]:flex-none [&>button]:px-2 sm:[&>button]:px-4"
+          className="grid grid-cols-4 border-b-[3px] border-line sm:flex sm:overflow-x-auto [&>button]:flex-none [&>button]:px-2 sm:[&>button]:px-4"
         />
 
         <div className="py-10">
@@ -100,6 +101,9 @@ function Editing({ email, doc, rsvps }: Pick<Extract<EditData, { state: 'ready' 
             {tab === 'payments' ? <PaymentsEditor draft={ed.draft} edit={ed.edit} /> : null}
             {tab === 'roster' ? <RosterEditor draft={ed.draft} edit={ed.edit} rsvps={ed.rsvps} /> : null}
             {tab === 'race' ? <RaceDayEditor draft={ed.draft} edit={ed.edit} /> : null}
+            {tab === 'claude' ? (
+              <ConnectorEditor dirty={ed.dirty} version={ed.doc.version} onRestored={ed.adopt} />
+            ) : null}
           </TabPanel>
         </div>
       </main>

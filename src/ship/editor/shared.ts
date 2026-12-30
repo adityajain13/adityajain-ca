@@ -11,6 +11,7 @@ export const EDIT_TABS = [
   { id: 'payments', label: 'Payments' },
   { id: 'roster', label: 'Roster' },
   { id: 'race', label: 'Race day' },
+  { id: 'claude', label: 'Claude' },
 ] as const
 
 export type EditTab = (typeof EDIT_TABS)[number]['id']

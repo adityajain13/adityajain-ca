@@ -136,3 +136,19 @@ export const sortEvents = <T extends { date: string; start?: string }>(events: T
   const key = (e: T) => `${e.date.length === 7 ? `${e.date}-99` : e.date} ${e.start ?? ''}`
   return [...events].sort((a, b) => key(a).localeCompare(key(b)))
 }
+
+/** A Claude connector address as the editor lists it. The key itself is never stored or listed. */
+export type ConnectorInfo = {
+  id: string
+  label: string
+  createdAt: string
+  lastUsedAt: string | null
+}
+
+/** One earlier version the editor can go back to. `version` is the version you return to. */
+export type HistoryEntry = {
+  version: number
+  at: string
+  by: string
+  summary: string
+}

@@ -74,6 +74,16 @@ export function useDoc(initialDoc: ShipDoc, initialRsvps: Rsvps) {
 
   const save = () => persist(doc.version)
 
+  /** Shows a document that came from the server outside a save, such as a restored version. */
+  const adopt = (next: ShipDoc, nextRsvps: Rsvps) => {
+    setDoc(next)
+    setRsvps(nextRsvps)
+    setDraft(contentOf(next))
+    setConflict(null)
+    setError('')
+    setSaveState('saved')
+  }
+
   const loadTheirs = () => {
     if (!conflict) return
     setDoc(conflict)
@@ -87,5 +97,5 @@ export function useDoc(initialDoc: ShipDoc, initialRsvps: Rsvps) {
     if (conflict) void persist(conflict.version)
   }
 
-  return { doc, rsvps, draft, edit, dirty, saveState, error, conflict, save, loadTheirs, keepMine }
+  return { doc, rsvps, draft, edit, dirty, saveState, error, conflict, save, adopt, loadTheirs, keepMine }
 }

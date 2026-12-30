@@ -3,12 +3,12 @@
 
 import { EVENT_TYPES, sortEvents, type ShipContent } from './types'
 
-const LIMITS = { events: 400, groups: 20, items: 40, payments: 40, members: 100, cards: 30 } as const
-const CHARS = { short: 160, name: 60, long: 2000, body: 4000, time: 5, day: 10, code: 60 } as const
+export const LIMITS = { events: 400, groups: 20, items: 40, payments: 40, members: 100, cards: 30 } as const
+export const CHARS = { short: 160, name: 60, long: 2000, body: 4000, time: 5, day: 10, code: 60 } as const
 const MIN_CODE = 6
-const MAX_ITEM_TOTAL = 1_000_000
-const MAX_PEOPLE = 200
-const MAX_AMOUNT = 100_000
+export const MAX_ITEM_TOTAL = 1_000_000
+export const MAX_PEOPLE = 200
+export const MAX_AMOUNT = 100_000
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/
 const RESERVED = new Set(['__proto__', 'constructor', 'prototype'])
@@ -69,7 +69,7 @@ function uniqueIds(ids: string[], what: string) {
 }
 
 /** A real calendar day, written YYYY-MM-DD. */
-function isRealDay(s: string): boolean {
+export function isRealDay(s: string): boolean {
   const m = DAY.exec(s)
   if (!m) return false
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])]
@@ -87,6 +87,19 @@ function dayOrMonthOf(v: unknown, what: string): string {
     return t
   }
   return fail(`${what} must be a real date, like 2027-07-17 or 2027-07.`)
+}
+
+/** A real day (YYYY-MM-DD) or a month (YYYY-MM) with a valid month number. */
+export function isDateOrMonth(t: string): boolean {
+  if (MONTH.test(t)) {
+    const mo = Number(t.slice(5))
+    return mo >= 1 && mo <= 12
+  }
+  return isRealDay(t)
+}
+
+export function isClockTime(t: string): boolean {
+  return TIME.test(t)
 }
 
 function timeOf(v: unknown, what: string): string {

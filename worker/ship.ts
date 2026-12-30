@@ -16,8 +16,10 @@
 import { EMPTY_DOC, SEASON_LAND, sortEvents } from '../src/ship/types'
 import type {
   Answer,
+  ConnectorInfo,
   CostGroup,
   EditData,
+  HistoryEntry,
   PageData,
   PublicView,
   Rsvps,
@@ -28,6 +30,8 @@ import type {
 } from '../src/ship/types'
 import { cleanContent, validateContent } from '../src/ship/validate'
 import { verifyAccessJwt } from './dates'
+import { CONNECTOR_LIMIT, cleanLabel, hashConnectorKey, newConnectorKey } from './shipKeys'
+import { handleShipMcp } from './shipMcp'
 
 export interface ShipNamespace {
   idFromName(name: string): unknown
@@ -51,6 +55,10 @@ const MAX_BODY_BYTES = 256 * 1024
 const DAY_MS = 24 * 60 * 60 * 1000
 const YEAR = 365 * 24 * 60 * 60
 const EDIT_TTL = 30 * 24 * 60 * 60
+const HOUR_MS = 60 * 60 * 1000
+const HISTORY_KEEP = 20
+const SUMMARY_MAX = 200
+const DEFAULT_SUMMARY = 'Edited on the page'
 const WINDOW_MS = 15 * 60 * 1000
 const MAX_TRIES = 10
 const CREW_COOKIE = '__Host-shipcrew'
@@ -66,17 +74,26 @@ export const MSG = {
 const SECURE_HEADERS = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
 const enc = new TextEncoder()
 
-const ROUTES = new Map<string, string>([
-  ['/shiptalkers', 'GET'],
-  ['/shiptalkers/edit', 'GET'],
-  ['/shiptalkers/auth/login', 'GET'],
-  ['/shiptalkers/auth/logout', 'GET'],
-  ['/shiptalkers/calendar.ics', 'GET'],
-  ['/shiptalkers/api/unlock', 'POST'],
-  ['/shiptalkers/api/lock', 'POST'],
-  ['/shiptalkers/api/rsvp', 'POST'],
-  ['/shiptalkers/api/doc', 'PUT'],
+const ROUTES = new Map<string, readonly string[]>([
+  ['/shiptalkers', ['GET']],
+  ['/shiptalkers/edit', ['GET']],
+  ['/shiptalkers/auth/login', ['GET']],
+  ['/shiptalkers/auth/logout', ['GET']],
+  ['/shiptalkers/calendar.ics', ['GET']],
+  ['/shiptalkers/api/unlock', ['POST']],
+  ['/shiptalkers/api/lock', ['POST']],
+  ['/shiptalkers/api/rsvp', ['POST']],
+  ['/shiptalkers/api/doc', ['PUT']],
+  ['/shiptalkers/api/connectors', ['GET', 'POST']],
+  ['/shiptalkers/api/connectors/revoke', ['POST']],
+  ['/shiptalkers/api/restore', ['POST']],
 ])
+
+/** The key segment of a connector address, or null for any other path. */
+const mcpKeyOf = (pathname: string): string | null => {
+  const m = /^\/shiptalkers\/mcp\/([^/]*)$/.exec(pathname)
+  return m ? (m[1] ?? '') : null
+}
 
 // ---- Durable Object: the one strongly consistent store ----
 
@@ -89,6 +106,10 @@ interface ShipStorage {
 type Obj = Record<string, unknown>
 type Snapshot = { doc: ShipDoc; rsvps: Rsvps; codeVersion: number }
 type Fails = { n: number; until: number }
+/** A connector address as stored. `hash` is the SHA-256 of its key; the key itself is never stored. */
+type Connector = { id: string; hash: string; label: string; createdAt: string; lastUsedAt: string | null }
+/** An earlier version, kept so the editor can go back to it. The passcode is never kept here. */
+type HistoryRecord = { doc: ShipDoc; rsvps: Rsvps; at: string; by: string; summary: string }
 
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
 
@@ -102,13 +123,34 @@ export class ShipStore {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url)
     try {
-      if (request.method === 'GET' && url.pathname === '/state') return json(await this.snapshot())
+      if (request.method === 'GET') {
+        if (url.pathname === '/state') return json(await this.snapshot())
+        if (url.pathname === '/connectors') return json({ connectors: (await this.connectorList()).map(publicConnector) })
+        if (url.pathname === '/history') return json({ history: await this.historyList() })
+        return json({ error: 'Not found' }, 404)
+      }
       if (request.method !== 'POST') return json({ error: 'Not found' }, 404)
       const body = await readStoreBody(request)
-      if (url.pathname === '/save') return await this.save(body)
-      if (url.pathname === '/rsvp') return await this.rsvp(body)
-      if (url.pathname === '/unlock') return await this.unlock(body)
-      return json({ error: 'Not found' }, 404)
+      switch (url.pathname) {
+        case '/save':
+          return await this.save(body)
+        case '/restore':
+          return await this.restore(body)
+        case '/rsvp':
+          return await this.rsvp(body)
+        case '/rsvp-bulk':
+          return await this.rsvpBulk(body)
+        case '/unlock':
+          return await this.unlock(body)
+        case '/connector-create':
+          return await this.connectorCreate(body)
+        case '/connector-revoke':
+          return await this.connectorRevoke(body)
+        case '/connector-check':
+          return await this.connectorCheck(body)
+        default:
+          return json({ error: 'Not found' }, 404)
+      }
     } catch {
       return json({ error: 'The team store could not be used.' }, 500)
     }
@@ -128,29 +170,158 @@ export class ShipStore {
     }
     const problem = validateContent(body.content)
     if (problem) return json({ error: problem }, 400)
+    const summary = summaryOf(body.summary, DEFAULT_SUMMARY)
+    if (summary === null) return json({ error: 'The summary is too long.' }, 400)
     const content = cleanContent(body.content as ShipContent)
-    const email = typeof body.email === 'string' ? body.email : 'unknown'
 
     const cur = await this.snapshot()
     if (baseVersion !== cur.doc.version) {
-      return json(
-        { error: 'Someone saved changes since you loaded the page.', current: cur.doc },
-        409,
-      )
+      return json({ error: 'Someone saved changes since you loaded the page.', current: cur.doc }, 409)
     }
+    return this.commit(cur, content, cur.rsvps, actorOf(body.email), summary)
+  }
 
-    const doc: ShipDoc = {
-      ...content,
-      version: cur.doc.version + 1,
-      updatedAt: new Date().toISOString(),
-      updatedBy: email,
+  /** Goes back to an earlier version. The old content is saved as a new version, so this can be undone too. */
+  private async restore(body: Obj): Promise<Response> {
+    const version = body.version
+    const baseVersion = body.baseVersion
+    if (!isCount(version) || !isCount(baseVersion)) return json({ error: 'Pick a version to go back to.' }, 400)
+    const summary = summaryOf(body.summary, `Went back to version ${version}`)
+    if (summary === null) return json({ error: 'The summary is too long.' }, 400)
+
+    const cur = await this.snapshot()
+    if (baseVersion !== cur.doc.version) {
+      return json({ error: 'Someone saved changes since you loaded the page.', current: cur.doc }, 409)
     }
+    const old = await this.storage.get<HistoryRecord>(`history:${version}`)
+    if (!old) return json({ error: 'That version is no longer kept.' }, 404)
+
+    // The team code stays as it is now. Changing it is never undone by going back.
+    const content: ShipContent = {
+      season: old.doc.season,
+      bio: old.doc.bio,
+      passcode: cur.doc.passcode,
+      notice: old.doc.notice,
+      estimates: old.doc.estimates,
+      howToPay: old.doc.howToPay,
+      events: old.doc.events,
+      costs: old.doc.costs,
+      payments: old.doc.payments,
+      members: old.doc.members,
+      raceDay: old.doc.raceDay,
+    }
+    const problem = validateContent(content)
+    if (problem) return json({ error: problem }, 400)
+    // Answers given since that version still count, for people and events that exist now.
+    return this.commit(cur, cleanContent(content), overlayRsvps(old.rsvps, cur.rsvps, cur.doc), actorOf(body.email), summary)
+  }
+
+  /** Writes the new content as the next version and keeps the one it replaces in history. */
+  private async commit(cur: Snapshot, content: ShipContent, rsvpsIn: Rsvps, by: string, summary: string): Promise<Response> {
+    const at = new Date().toISOString()
+    const doc: ShipDoc = { ...content, version: cur.doc.version + 1, updatedAt: at, updatedBy: by }
     const codeVersion = content.passcode !== cur.doc.passcode ? cur.codeVersion + 1 : cur.codeVersion
-    const rsvps = pruneRsvps(cur.rsvps, doc)
+    const rsvps = pruneRsvps(rsvpsIn, doc)
+    if (cur.doc.version > 0) {
+      // The history entry holds the version being replaced; its summary is the change that replaces it.
+      const record: HistoryRecord = { doc: withoutPasscode(cur.doc), rsvps: cur.rsvps, at, by, summary }
+      await this.storage.put(`history:${cur.doc.version}`, record)
+      await this.storage.delete(`history:${cur.doc.version - HISTORY_KEEP}`)
+    }
     await this.storage.put('doc', doc)
     await this.storage.put('rsvps', rsvps)
     await this.storage.put('codeVersion', codeVersion)
+    await this.storage.put('lastChange', { summary, by, at })
     return json({ doc, rsvps })
+  }
+
+  private async historyList(): Promise<HistoryEntry[]> {
+    const current = (await this.storage.get<ShipDoc>('doc')) ?? EMPTY_DOC
+    const out: HistoryEntry[] = []
+    for (let v = current.version - 1; v >= 1 && out.length < HISTORY_KEEP; v--) {
+      const rec = await this.storage.get<HistoryRecord>(`history:${v}`)
+      if (rec) out.push({ version: v, at: rec.at, by: rec.by, summary: rec.summary })
+    }
+    return out
+  }
+
+  private async connectorList(): Promise<Connector[]> {
+    return (await this.storage.get<Connector[]>('connectors')) ?? []
+  }
+
+  private async connectorCreate(body: Obj): Promise<Response> {
+    const { id, hash, label, createdAt } = body
+    if (typeof id !== 'string' || typeof hash !== 'string' || typeof label !== 'string' || typeof createdAt !== 'string') {
+      return json({ error: 'The address could not be made.' }, 400)
+    }
+    const list = await this.connectorList()
+    if (list.length >= CONNECTOR_LIMIT) {
+      return json({ error: `${CONNECTOR_LIMIT} addresses already exist. Revoke one before making another.` }, 409)
+    }
+    await this.storage.put('connectors', [...list, { id, hash, label, createdAt, lastUsedAt: null }])
+    return json({ id })
+  }
+
+  private async connectorRevoke(body: Obj): Promise<Response> {
+    const id = body.id
+    if (typeof id !== 'string') return json({ error: 'No such address.' }, 404)
+    const list = await this.connectorList()
+    const next = list.filter((c) => c.id !== id)
+    if (next.length === list.length) return json({ error: 'No such address.' }, 404)
+    await this.storage.put('connectors', next)
+    return json({ ok: true })
+  }
+
+  /** Finds the address for a key hash. Compares every stored hash, so the time taken does not show which one matched. */
+  private async connectorCheck(body: Obj): Promise<Response> {
+    const hash = typeof body.hash === 'string' ? body.hash : ''
+    const list = await this.connectorList()
+    let found = -1
+    list.forEach((c, i) => {
+      if (sameText(c.hash, hash)) found = i
+    })
+    const match = found >= 0 ? list[found] : undefined
+    if (!match) return json({ error: 'Unknown or revoked connector key' }, 401)
+
+    const now = Date.now()
+    const last = match.lastUsedAt ? Date.parse(match.lastUsedAt) : NaN
+    if (!Number.isFinite(last) || now - last >= HOUR_MS) {
+      const next = list.map((c, i) => (i === found ? { ...c, lastUsedAt: new Date(now).toISOString() } : c))
+      await this.storage.put('connectors', next)
+    }
+    return json({ id: match.id, label: match.label })
+  }
+
+  /** Sets answers for several people on one event (or the land-training question) in one step. */
+  private async rsvpBulk(body: Obj): Promise<Response> {
+    const key = body.key
+    const memberIds = body.memberIds
+    const answer = body.answer
+    if (typeof key !== 'string' || !Array.isArray(memberIds) || !memberIds.every((m) => typeof m === 'string')) {
+      return json({ error: 'Pick people and an event.' }, 400)
+    }
+    if (answer !== null && answer !== 'in' && answer !== 'maybe' && answer !== 'out') {
+      return json({ error: 'Pick in, maybe, out or clear.' }, 400)
+    }
+    const cur = await this.snapshot()
+    const open =
+      key === SEASON_LAND || cur.doc.events.some((e) => e.id === key && !e.cancelled && e.type !== 'deadline')
+    if (!open) return json({ error: 'That event is not open for answers.' }, 404)
+    const roster = new Set(cur.doc.members.map((m) => m.id))
+    if (!(memberIds as string[]).every((id) => roster.has(id))) {
+      return json({ error: 'Someone is no longer on the roster.' }, 409)
+    }
+
+    const rsvps: Rsvps = Object.fromEntries(Object.entries(cur.rsvps).map(([k, v]) => [k, { ...v }]))
+    const bucket: Record<string, Answer> = { ...(rsvps[key] ?? {}) }
+    for (const id of memberIds as string[]) {
+      if (answer === null) delete bucket[id]
+      else bucket[id] = answer as Answer
+    }
+    if (Object.keys(bucket).length) rsvps[key] = bucket
+    else delete rsvps[key]
+    await this.storage.put('rsvps', rsvps)
+    return json(rsvps)
   }
 
   private async rsvp(body: Obj): Promise<Response> {
@@ -207,6 +378,48 @@ export class ShipStore {
     return json({ error: MSG.wrong }, 401)
   }
 }
+
+const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1
+
+const publicConnector = (c: Connector): ConnectorInfo => ({
+  id: c.id,
+  label: c.label,
+  createdAt: c.createdAt,
+  lastUsedAt: c.lastUsedAt,
+})
+
+/** Null when the summary is too long. Blank or missing gives the default. */
+function summaryOf(v: unknown, fallback: string): string | null {
+  if (typeof v !== 'string' || !v.trim()) return fallback
+  const t = v.trim()
+  return t.length <= SUMMARY_MAX ? t : null
+}
+
+const actorOf = (v: unknown): string => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 100) : 'unknown')
+
+const sameText = (a: string, b: string): boolean => {
+  if (a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
+}
+
+/** Answers from the version being restored, with every current answer for people and events that still exist now laid over them. */
+function overlayRsvps(old: Rsvps, current: Rsvps, now: ShipDoc): Rsvps {
+  const events = new Set(now.events.map((e) => e.id))
+  const members = new Set(now.members.map((m) => m.id))
+  const out: Rsvps = Object.fromEntries(Object.entries(old).map(([k, v]) => [k, { ...v }]))
+  for (const key of Object.keys(current)) {
+    if (key !== SEASON_LAND && !events.has(key)) continue
+    for (const [memberId, answer] of Object.entries(current[key] ?? {})) {
+      if (!members.has(memberId)) continue
+      out[key] = { ...(out[key] ?? {}), [memberId]: answer }
+    }
+  }
+  return out
+}
+
+const withoutPasscode = (doc: ShipDoc): ShipDoc => ({ ...doc, passcode: '' })
 
 async function readStoreBody(request: Request): Promise<Obj> {
   try {
@@ -472,6 +685,10 @@ async function withData(request: Request, env: ShipEnv, url: URL, asset: string,
 
 export async function handleShip(request: Request, env: ShipEnv, url: URL): Promise<Response> {
   try {
+    // A connector address. It is checked on its own, so the trailing-slash redirect below never touches it.
+    const mcpKey = mcpKeyOf(url.pathname)
+    if (mcpKey !== null) return handleShipMcp(request, (path, body) => callStore(env, path, body), mcpKey, url.origin)
+
     const path = url.pathname.replace(/\/+$/, '')
     const method = request.method
 
@@ -479,7 +696,7 @@ export async function handleShip(request: Request, env: ShipEnv, url: URL): Prom
 
     const want = ROUTES.get(path)
     if (!want) return notFound()
-    if (want !== method) return json({ error: 'Method not allowed' }, 405, [])
+    if (!want.includes(method)) return json({ error: 'Method not allowed' }, 405, [])
 
     switch (path) {
       case '/shiptalkers':
@@ -500,6 +717,12 @@ export async function handleShip(request: Request, env: ShipEnv, url: URL): Prom
         return await rsvp(request, env, url)
       case '/shiptalkers/api/doc':
         return await saveDoc(request, env, url)
+      case '/shiptalkers/api/connectors':
+        return method === 'GET' ? await connectorList(request, env, url) : await connectorCreate(request, env, url)
+      case '/shiptalkers/api/connectors/revoke':
+        return await connectorRevoke(request, env, url)
+      case '/shiptalkers/api/restore':
+        return await restoreDoc(request, env, url)
       default:
         return notFound()
     }
@@ -621,6 +844,76 @@ async function saveDoc(request: Request, env: ShipEnv, url: URL): Promise<Respon
   if (problem) return json({ error: problem }, 400)
 
   const r = await callStore(env, 'save', { baseVersion, content, email })
+  if (r.status === 409) return json({ error: errorOf(r.data), current: isObj(r.data) ? r.data.current : null }, 409)
+  if (r.status !== 200) return json({ error: errorOf(r.data) }, r.status)
+  return json(r.data)
+}
+
+// ---- Claude connector addresses and history (editors only) ----
+
+/** Origin check for requests with no body. Writes get the same check inside readWriteBody. */
+function originOk(request: Request, url: URL): boolean {
+  const origin = request.headers.get('origin')
+  return !origin || origin === ORIGIN || isLocal(url)
+}
+
+async function connectorList(request: Request, env: ShipEnv, url: URL): Promise<Response> {
+  if (!originOk(request, url)) return json({ error: 'Bad origin' }, 403)
+  if (!(await editorEmail(request, env))) return json({ error: 'Sign in as an editor first.' }, 401)
+  const [list, hist] = await Promise.all([callStore(env, 'connectors'), callStore(env, 'history')])
+  if (list.status !== 200 || hist.status !== 200) return json({ error: 'The team store could not be used.' }, 503)
+  const connectors = isObj(list.data) && Array.isArray(list.data.connectors) ? list.data.connectors : []
+  const history = isObj(hist.data) && Array.isArray(hist.data.history) ? (hist.data.history as HistoryEntry[]) : []
+  return json({ connectors, history })
+}
+
+async function connectorCreate(request: Request, env: ShipEnv, url: URL): Promise<Response> {
+  const parsed = await readWriteBody(request, url)
+  if ('res' in parsed) return parsed.res
+  if (!(await editorEmail(request, env))) return json({ error: 'Sign in as an editor first.' }, 401)
+
+  const label = cleanLabel(parsed.body.label)
+  if (!label) return json({ error: 'Give the address a label of 1 to 60 characters.' }, 400)
+
+  // The key goes into the response once. Only its hash is sent to the store.
+  const key = newConnectorKey()
+  const id = crypto.randomUUID()
+  const r = await callStore(env, 'connector-create', {
+    id,
+    label,
+    hash: await hashConnectorKey(key),
+    createdAt: new Date().toISOString(),
+  })
+  if (r.status !== 200) return json({ error: errorOf(r.data) }, r.status)
+  return json({ id, url: `${url.origin}/shiptalkers/mcp/${key}` })
+}
+
+async function connectorRevoke(request: Request, env: ShipEnv, url: URL): Promise<Response> {
+  const parsed = await readWriteBody(request, url)
+  if ('res' in parsed) return parsed.res
+  if (!(await editorEmail(request, env))) return json({ error: 'Sign in as an editor first.' }, 401)
+
+  const id = parsed.body.id
+  if (typeof id !== 'string' || !id) return json({ error: 'No such address.' }, 404)
+  const r = await callStore(env, 'connector-revoke', { id })
+  if (r.status !== 200) return json({ error: errorOf(r.data) }, r.status)
+  return json({ ok: true })
+}
+
+async function restoreDoc(request: Request, env: ShipEnv, url: URL): Promise<Response> {
+  const parsed = await readWriteBody(request, url)
+  if ('res' in parsed) return parsed.res
+  const email = await editorEmail(request, env)
+  if (!email) return json({ error: 'Sign in as an editor first.' }, 401)
+
+  const { version, baseVersion } = parsed.body
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
+    return json({ error: 'Pick a version to go back to.' }, 400)
+  }
+  if (typeof baseVersion !== 'number' || !Number.isInteger(baseVersion) || baseVersion < 0) {
+    return json({ error: 'The version is missing.' }, 400)
+  }
+  const r = await callStore(env, 'restore', { version, baseVersion, email })
   if (r.status === 409) return json({ error: errorOf(r.data), current: isObj(r.data) ? r.data.current : null }, 409)
   if (r.status !== 200) return json({ error: errorOf(r.data) }, r.status)
   return json(r.data)
