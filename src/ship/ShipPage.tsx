@@ -14,16 +14,11 @@ export default function ShipPage() {
       <header className="bg-accent text-[#04250f]">
         <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-[var(--g)] pt-5 text-[18px] font-medium sm:pt-7 sm:text-[20px]">
           <span>{ship.season}</span>
-          <nav aria-label="Site links" className="flex gap-6">
-            <a href="https://adityajain.ca" className="underline underline-offset-4">
-              adityajain.ca
+          {ship.editor ? (
+            <a href="/shiptalkers/edit" className="underline underline-offset-4">
+              Edit
             </a>
-            {ship.editor ? (
-              <a href="/shiptalkers/edit" className="underline underline-offset-4">
-                Edit
-              </a>
-            ) : null}
-          </nav>
+          ) : null}
         </div>
         <div className="mx-auto max-w-[1440px] px-[var(--g)]">
           <h1 className="masthead display mt-4">Shiptalkers</h1>
