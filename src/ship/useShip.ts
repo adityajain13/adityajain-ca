@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { lockTeam, readInitialData, sendRsvp, unlockTeam } from './api'
+import { lockTeam, readInitialData, sendRsvp, sendRsvpMany, unlockTeam } from './api'
 import { answerOf, PAGE_TAB_IDS, withAnswer, type PageTab } from './lib'
 import { useHashTab, useMe } from './hooks'
 import type { Answer, PageData, Rsvps, TeamView } from './types'
@@ -64,6 +64,30 @@ export function useShip() {
     setAnswerError(res.status === 404 ? 'That answer can no longer be changed.' : "Your answer wasn't saved. Try again.")
   }
 
+  /** Sets one person's answers for many events. Resolves to true when they were saved. */
+  const answerMany = async (memberId: string, next: Record<string, Answer | null>): Promise<boolean> => {
+    if (!team) return false
+    const apply = (answers: Record<string, Answer | null>) => (r: Rsvps) =>
+      Object.entries(answers).reduce((acc, [key, a]) => withAnswer(acc, key, memberId, a), r)
+    const previous = Object.fromEntries(Object.keys(next).map((key) => [key, answerOf(team.rsvps, key, memberId)]))
+    setAnswerError('')
+    changeRsvps(apply(next))
+    const res = await sendRsvpMany(memberId, next)
+    if (res.ok) {
+      changeRsvps(() => res.data)
+      return true
+    }
+    if (res.status === 401) {
+      expireCode('The team code changed. Enter it again.')
+      return false
+    }
+    changeRsvps(apply(previous))
+    setAnswerError(
+      res.status === 404 ? 'Those answers can no longer be changed.' : "Your answers weren't saved. Try again.",
+    )
+    return false
+  }
+
   /** Clears the code on this device, then reloads so the public page comes back. */
   const forget = async (): Promise<string> => {
     const res = await lockTeam()
@@ -88,6 +112,7 @@ export function useShip() {
     answerError,
     unlock,
     answer,
+    answerMany,
     forget,
   }
 }

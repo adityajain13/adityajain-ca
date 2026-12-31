@@ -29,6 +29,10 @@ export const lockTeam = () => send<unknown>('POST', '/shiptalkers/api/lock', {})
 export const sendRsvp = (memberId: string, key: string, answer: Answer | null) =>
   send<Rsvps>('POST', '/shiptalkers/api/rsvp', { memberId, key, answer })
 
+/** One person's answers for many events, saved in one step. */
+export const sendRsvpMany = (memberId: string, answers: Record<string, Answer | null>) =>
+  send<Rsvps>('POST', '/shiptalkers/api/rsvp-many', { memberId, answers })
+
 export const saveDoc = (baseVersion: number, content: ShipContent) =>
   send<{ doc: ShipDoc; rsvps: Rsvps }>('PUT', '/shiptalkers/api/doc', { baseVersion, content })
 

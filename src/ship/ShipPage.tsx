@@ -78,6 +78,7 @@ export default function ShipPage() {
               onTab={ship.setTab}
               onPickMe={ship.setMe}
               onAnswer={ship.answer}
+              onAnswerMany={ship.answerMany}
               answerError={ship.answerError}
               onForget={ship.forget}
               focus={focus}

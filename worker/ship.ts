@@ -83,6 +83,7 @@ const ROUTES = new Map<string, readonly string[]>([
   ['/shiptalkers/api/unlock', ['POST']],
   ['/shiptalkers/api/lock', ['POST']],
   ['/shiptalkers/api/rsvp', ['POST']],
+  ['/shiptalkers/api/rsvp-many', ['POST']],
   ['/shiptalkers/api/doc', ['PUT']],
   ['/shiptalkers/api/connectors', ['GET', 'POST']],
   ['/shiptalkers/api/connectors/revoke', ['POST']],
@@ -138,6 +139,8 @@ export class ShipStore {
           return await this.restore(body)
         case '/rsvp':
           return await this.rsvp(body)
+        case '/rsvp-many':
+          return await this.rsvpMany(body)
         case '/rsvp-bulk':
           return await this.rsvpBulk(body)
         case '/unlock':
@@ -349,6 +352,36 @@ export class ShipStore {
     else bucket[memberId] = answer as Answer
     if (Object.keys(bucket).length) rsvps[key] = bucket
     else delete rsvps[key]
+    await this.storage.put('rsvps', rsvps)
+    return json(rsvps)
+  }
+
+  /** Sets one person's answers for many events in one step. Events that have closed since are skipped. */
+  private async rsvpMany(body: Obj): Promise<Response> {
+    const memberId = body.memberId
+    const answers = body.answers
+    if (typeof memberId !== 'string' || typeof answers !== 'object' || answers === null || Array.isArray(answers)) {
+      return json({ error: 'Pick a name and some events.' }, 400)
+    }
+    const list = Object.entries(answers as Obj)
+    if (list.length === 0 || list.length > 300) return json({ error: 'Pick some events.' }, 400)
+    if (!list.every(([, a]) => a === null || a === 'in' || a === 'maybe' || a === 'out')) {
+      return json({ error: 'Pick in, maybe or out.' }, 400)
+    }
+    const cur = await this.snapshot()
+    if (!cur.doc.members.some((m) => m.id === memberId)) return json({ error: 'Not found' }, 404)
+    const open = new Set(cur.doc.events.filter((e) => !e.cancelled && e.type !== 'deadline').map((e) => e.id))
+    const usable = list.filter(([key]) => open.has(key)) as [string, Answer | null][]
+    if (usable.length === 0) return json({ error: 'Not found' }, 404)
+
+    const rsvps: Rsvps = Object.fromEntries(Object.entries(cur.rsvps).map(([k, v]) => [k, { ...v }]))
+    for (const [key, answer] of usable) {
+      const bucket: Record<string, Answer> = { ...(rsvps[key] ?? {}) }
+      if (answer === null) delete bucket[memberId]
+      else bucket[memberId] = answer
+      if (Object.keys(bucket).length) rsvps[key] = bucket
+      else delete rsvps[key]
+    }
     await this.storage.put('rsvps', rsvps)
     return json(rsvps)
   }
@@ -739,6 +772,8 @@ export async function handleShip(request: Request, env: ShipEnv, url: URL): Prom
         return await lock(request, url)
       case '/shiptalkers/api/rsvp':
         return await rsvp(request, env, url)
+      case '/shiptalkers/api/rsvp-many':
+        return await rsvp(request, env, url, true)
       case '/shiptalkers/api/doc':
         return await saveDoc(request, env, url)
       case '/shiptalkers/api/connectors':
@@ -838,7 +873,7 @@ async function lock(request: Request, url: URL): Promise<Response> {
   return json({ ok: true }, 200, [clearCookie(CREW_COOKIE)])
 }
 
-async function rsvp(request: Request, env: ShipEnv, url: URL): Promise<Response> {
+async function rsvp(request: Request, env: ShipEnv, url: URL, many = false): Promise<Response> {
   const parsed = await readWriteBody(request, url)
   if ('res' in parsed) return parsed.res
 
@@ -847,8 +882,10 @@ async function rsvp(request: Request, env: ShipEnv, url: URL): Promise<Response>
   const allowed = (await editorEmail(request, env)) !== null || (await crewOk(request, env, snap.codeVersion))
   if (!allowed) return json({ error: 'Enter the team code first.' }, 401)
 
-  const { memberId, key, answer } = parsed.body
-  const r = await callStore(env, 'rsvp', { memberId, key, answer })
+  const { memberId, key, answer, answers } = parsed.body
+  const r = many
+    ? await callStore(env, 'rsvp-many', { memberId, answers })
+    : await callStore(env, 'rsvp', { memberId, key, answer })
   if (r.status !== 200) return json({ error: errorOf(r.data) }, r.status)
   return json(r.data)
 }

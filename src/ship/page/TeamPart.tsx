@@ -22,13 +22,14 @@ type Props = {
   onTab: (tab: PageTab) => void
   onPickMe: (id: string | null) => void
   onAnswer: (key: string, memberId: string, answer: Answer | null) => Promise<void>
+  onAnswerMany: (memberId: string, answers: Record<string, Answer | null>) => Promise<boolean>
   answerError: string
   onForget: () => Promise<string>
   focus: RowFocus | null
 }
 
 // The team view. Its direct children sit in the page's .split container, which places them per breakpoint.
-export function TeamPart({ team, calc, editor, meId, tab, onTab, onPickMe, onAnswer, answerError, onForget, focus }: Props) {
+export function TeamPart({ team, calc, editor, meId, tab, onTab, onPickMe, onAnswer, onAnswerMany, answerError, onForget, focus }: Props) {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [forgetError, setForgetError] = useState('')
   const today = todayKey()
@@ -101,6 +102,7 @@ export function TeamPart({ team, calc, editor, meId, tab, onTab, onPickMe, onAns
                 today={today}
                 notice={team.notice}
                 onAnswer={onAnswer}
+                onAnswerMany={onAnswerMany}
                 onNeedName={needName}
                 focus={focus}
               />

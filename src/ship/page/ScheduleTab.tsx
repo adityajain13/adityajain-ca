@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Answer, Member, Rsvps, ShipEvent } from '../types'
 import { DateBlock, Expand, PlaceLink, Segmented, Tag, TextBody } from '../ui'
 import { btnSecondary, btnText } from '../styles'
+import { AnswerAll } from './AnswerAll'
 import { ANSWER_OPTIONS, dayLine, FILTERS, isPast, matchesFilter, type FilterId } from '../lib'
 
 type Props = {
@@ -13,6 +14,7 @@ type Props = {
   today: string
   notice: string
   onAnswer: (key: string, memberId: string, answer: Answer | null) => Promise<void>
+  onAnswerMany: (memberId: string, answers: Record<string, Answer | null>) => Promise<boolean>
   onNeedName: () => void
   /** Set when a timeline flag is tapped: scroll to that row and flash it. */
   focus: RowFocus | null
@@ -29,6 +31,7 @@ export function ScheduleTab({
   today,
   notice,
   onAnswer,
+  onAnswerMany,
   onNeedName,
   focus,
 }: Props) {
@@ -73,6 +76,10 @@ export function ScheduleTab({
             )
           })}
         </div>
+      ) : null}
+
+      {members.length > 0 ? (
+        <AnswerAll events={upcoming} rsvps={rsvps} meId={meId} onAnswerMany={onAnswerMany} onNeedName={onNeedName} />
       ) : null}
 
       {upcoming.length === 0 && past.length === 0 ? <p className="text-[18px]">Nothing here yet.</p> : null}
