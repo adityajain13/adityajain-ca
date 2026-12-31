@@ -35,13 +35,8 @@ export default function ShipPage() {
       <header className="bg-[#e60000] text-white">
         <div className="head-row mx-auto max-w-[1440px] px-[var(--g)]">
           <div className="head-main">
-            <div className="head-top flex items-center justify-between gap-4 text-[18px] font-medium sm:text-[20px]">
+            <div className="head-top text-[18px] font-medium sm:text-[20px]">
               <span>{ship.season}</span>
-              {ship.editor ? (
-                <a href="/shiptalkers/edit" className="underline underline-offset-4">
-                  Edit
-                </a>
-              ) : null}
             </div>
             {/* Desktop shows this name and dragon, signed in or out. Phones signed out show the big badge instead. */}
             <div className={`head-team${team ? '' : ' signed-out'}`}>
