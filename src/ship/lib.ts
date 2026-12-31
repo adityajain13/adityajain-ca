@@ -279,7 +279,7 @@ export const shortRegattaTitle = (title: string): string =>
   title
     .split(':')[0]
     .split(/\s+/)
-    .filter((w) => !/^(regatta|sport)$/i.test(w))
+    .filter((w) => !/^regatta$/i.test(w))
     .join(' ')
     .trim() || title
 
