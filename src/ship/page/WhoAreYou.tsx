@@ -49,10 +49,13 @@ export function WhoAreYou({
           type="button"
           aria-expanded={open}
           aria-controls={`${WHO_ID}-list`}
-          onClick={() => onOpenChange(!open)}
+          onClick={() => {
+            onOpenChange(!open)
+            setQuery('')
+          }}
           className={btnText}
         >
-          {me ? 'Change' : 'Pick your name'}
+          {open ? 'Close' : me ? 'Change' : 'Pick your name'}
         </button>
       </div>
       {open ? (
@@ -77,7 +80,7 @@ export function WhoAreYou({
                     onOpenChange(false)
                     setQuery('')
                   }}
-                  className={`${btnSecondary} w-full justify-start ${m.id === meId ? 'bg-accent text-white' : ''}`}
+                  className={`${btnSecondary} h-full w-full justify-start py-1.5 text-left leading-tight ${m.id === meId ? 'bg-accent text-white' : ''}`}
                 >
                   {m.name}
                 </button>

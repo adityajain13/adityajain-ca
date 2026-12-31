@@ -86,7 +86,7 @@ export function TeamTab({ members, rsvps, events, survey, meId, onAnswer, onNeed
                 Not in yet
               </li>
             </ul>
-            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {members.map((m) => {
                 const selected = pickedId === m.id
                 return (
@@ -95,19 +95,19 @@ export function TeamTab({ members, rsvps, events, survey, meId, onAnswer, onNeed
                       type="button"
                       aria-pressed={selected}
                       onClick={() => setPickedId(selected ? null : m.id)}
-                      className={`btn-line flex w-full min-w-0 items-center gap-3 border-2 border-line px-3 py-2.5 text-left text-[17px] font-semibold text-fg transition-colors ${
+                      className={`btn-line flex h-full w-full min-w-0 items-center gap-2 border-2 border-line px-2 sm:gap-3 sm:px-3 py-2.5 text-left text-[16px] sm:text-[17px] font-semibold text-fg transition-colors ${
                         selected ? 'bg-accent text-white' : ''
                       }`}
                     >
                       <span
                         aria-hidden="true"
-                        className={`display flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-line text-[20px] ${
+                        className={`display flex size-9 shrink-0 items-center sm:size-11 justify-center rounded-full border-2 border-line text-[17px] sm:text-[20px] ${
                           inNext(m.id) ? 'bg-accent text-white' : 'text-fg'
                         }`}
                       >
                         {initialsOf(m.name)}
                       </span>
-                      <span className="min-w-0 [overflow-wrap:anywhere] leading-tight">{m.name}</span>
+                      <span className="min-w-0 break-words leading-tight">{m.name}</span>
                     </button>
                   </li>
                 )

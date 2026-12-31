@@ -486,13 +486,12 @@ html:has(.ship) body {
   line-height: 1.15;
 }
 .ship .marker-title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
+  display: block;
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
-.ship .marker-date { font-weight: 600; }
+.ship .marker-date { font-weight: 600; width: min-content; }
+@media (min-width: 640px) { .ship .marker-date { width: auto; white-space: nowrap; } }
 .ship .marker:not(.is-next) .marker-title { display: none; }
 .ship .marker-flag { display: block; width: 17px; height: 26px; flex: none; transition: transform 200ms ease-out; }
 @media (hover: hover) {

@@ -170,6 +170,23 @@ export function Expand({ id, children }: { id?: string; children: ReactNode }) {
 
 const URL_PATTERN = /https?:\/\/[^\s<>"']+/g
 
+/** A short name for a link, so a long address never runs out of its box. */
+function linkLabel(url: string): string {
+  let host = ''
+  let path = ''
+  try {
+    const u = new URL(url)
+    host = u.hostname.replace(/^www\./, '')
+    path = u.pathname
+  } catch {
+    return url
+  }
+  if (/smartwaiver\.com$/.test(host)) return 'Open the waiver'
+  if (host === 'forms.gle' || (host === 'docs.google.com' && path.startsWith('/forms'))) return 'Open the form'
+  if (/\.pdf$/i.test(path)) return `Open the PDF (${host})`
+  return host
+}
+
 function linkify(text: string): ReactNode[] {
   const out: ReactNode[] = []
   let last = 0
@@ -184,9 +201,10 @@ function linkify(text: string): ReactNode[] {
         href={url}
         target="_blank"
         rel="noopener noreferrer"
-        className="font-semibold text-fg underline underline-offset-4 hover:text-muted"
+        title={url}
+        className="break-words font-semibold text-fg underline underline-offset-4 hover:text-muted"
       >
-        {url}
+        {linkLabel(url)}
       </a>,
     )
     last = start + url.length
@@ -331,7 +349,7 @@ export function DateBlock({ date, variant = 'event' }: { date: string; variant?:
     return (
       <div aria-hidden="true" className="display big-date">
         <div className="text-[108px] sm:text-[150px]">{d}</div>
-        <div className="mt-2 text-[34px] sm:text-[44px]">{MONTHS[m - 1]}</div>
+        <div className="mt-2 text-[34px] sm:text-[44px]">{(MONTHS[m - 1] ?? '').length <= 6 ? MONTHS[m - 1] : month}</div>
       </div>
     )
   }

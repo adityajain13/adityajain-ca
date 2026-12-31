@@ -98,7 +98,7 @@ function StackedBar({ segments }: { segments: { id: string; label: string; amoun
           <li key={s.id} className="flex items-center justify-between gap-3 text-[17px]">
             <span className="flex min-w-0 items-center gap-2">
               <span aria-hidden="true" className="size-[18px] shrink-0 border-2 border-line" style={{ backgroundColor: s.color }} />
-              <span className="truncate">{s.label}</span>
+              <span className="min-w-0 break-words">{s.label}</span>
             </span>
             <span className="shrink-0 font-semibold tabular-nums">{money(s.amount)}</span>
           </li>

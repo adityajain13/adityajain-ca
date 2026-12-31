@@ -274,9 +274,10 @@ export function countdownWords(e: Pick<ShipEvent, 'date' | 'start'>, today: stri
   return `${days} days`
 }
 
-/** A short regatta name for the timeline: "Port Credit regatta" becomes "Port Credit". */
+/** A short regatta name for the timeline: "Port Credit regatta" becomes "Port Credit", and so does "Port Credit: Dragon Boat Festival". */
 export const shortRegattaTitle = (title: string): string =>
   title
+    .split(':')[0]
     .split(/\s+/)
     .filter((w) => !/^(regatta|sport)$/i.test(w))
     .join(' ')
