@@ -3,6 +3,8 @@ import type { PublicView } from '../types'
 import { DateBlock, ErrorLine, PlaceLink, Tag } from '../ui'
 import { btnPrimary, h2, input } from '../styles'
 import { dayLine, isMonthOnly } from '../lib'
+import type { RowFocus } from './ScheduleTab'
+import { useFocusFlash } from './focusFlash'
 
 type Regatta = PublicView['regattas'][number]
 
@@ -11,11 +13,14 @@ export function PublicPart({
   regattas,
   codeError,
   onUnlock,
+  focus,
 }: {
   regattas: Regatta[]
   codeError: string
   onUnlock: (code: string) => Promise<void>
+  focus: RowFocus | null
 }) {
+  useFocusFlash(focus)
   return (
     <>
       <section aria-labelledby="regattas-heading" className="a-main">
@@ -32,7 +37,8 @@ export function PublicPart({
               return (
                 <li
                   key={r.id}
-                  className="grid grid-cols-[104px_minmax(0,1fr)] items-center gap-x-3 border-b-2 border-line py-4 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-x-6 sm:py-5"
+                  id={`row-${r.id}`}
+                  className="row grid grid-cols-[104px_minmax(0,1fr)] items-center gap-x-3 border-b-2 border-line py-4 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-x-6 sm:py-5"
                 >
                   <DateBlock date={r.date} variant="regatta" />
                   <div className="flex min-w-0 flex-col gap-1">
@@ -104,7 +110,7 @@ function CodeCard({ codeError, onUnlock }: { codeError: string; onUnlock: (code:
             onChange={(e) => setCode(e.target.value)}
           />
         </label>
-        {/* Always green and readable. The empty-field message appears on submit. */}
+        {/* Always red and readable. The empty-field message appears on submit. */}
         <button type="submit" className={`${btnPrimary} w-full sm:w-auto`} aria-disabled={busy}>
           Open
         </button>

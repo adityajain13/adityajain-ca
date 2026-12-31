@@ -135,7 +135,7 @@ export function ConnectorEditor({
         </div>
 
         {made ? (
-          <div className="flex flex-col gap-3 border-2 border-line-strong bg-ink p-4">
+          <div className="flex flex-col gap-3 border-2 border-line-strong bg-surface p-4">
             <p className="text-[16px] font-semibold">Address for {made.label}</p>
             <p className="font-mono text-[15px] break-all">{made.url}</p>
             <div className="flex flex-wrap items-center gap-4">

@@ -92,7 +92,7 @@ export function WeeklySet({ onAdd, onCancel }: { onAdd: (events: ShipEvent[]) =>
                 aria-pressed={on}
                 onClick={() => setDays((list) => (on ? list.filter((x) => x !== n) : [...list, n]))}
                 className={`min-h-11 min-w-14 border-2 px-3 text-[15px] transition ${
-                  on ? 'border-accent bg-accent font-semibold text-[#04250f]' : 'border-2 border-line text-muted hover:text-fg'
+                  on ? 'border-accent bg-accent font-semibold text-white' : 'border-2 border-line text-muted hover:text-fg'
                 }`}
               >
                 {WEEKDAY_SHORT[n]}

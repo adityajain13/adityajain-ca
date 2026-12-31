@@ -4,8 +4,8 @@ import { groupShare, SEASON_LAND } from '../types'
 
 // The live cost calculator. One copy of its state serves the Costs tab and the side panel.
 
-/** Blue-green shades from the straight board. Segments use them in order. */
-export const SEGMENT_COLORS = ['#04250f', '#0c7a41', '#1fc46a', '#a8ecc6'] as const
+/** Red and ink shades from the board. Segments use them in order. */
+export const SEGMENT_COLORS = ['#140506', '#7a0000', '#d90000', '#ffffff'] as const
 export const STEP_MIN = 1
 export const STEP_MAX = 40
 
@@ -37,7 +37,7 @@ export function useCostCalc(costs: CostGroup[], rsvps: Rsvps) {
     id: r.g.id,
     label: r.g.label,
     amount: r.amount,
-    color: SEGMENT_COLORS[i % SEGMENT_COLORS.length] ?? '#04250f',
+    color: SEGMENT_COLORS[i % SEGMENT_COLORS.length] ?? '#140506',
   }))
 
   return {

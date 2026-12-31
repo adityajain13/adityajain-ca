@@ -1,23 +1,36 @@
 /* Straight board look for the Shiptalkers pages. Everything is scoped under .ship. */
 
+/*
+ * Colour tokens. Red is the brand colour; ink is the dark used for text, dark panels and rules.
+ * Text on red is always white. The logo red (#e60000) is for the header; buttons use #d90000 so white text passes 4.5:1.
+ */
 .ship {
-  --color-ink: #ffffff;
+  --red: #d90000;
+  --red-dark: #b80000;
+  --ink: #140506;
+  --muted-ink: #6b4a4d;
+  --pale: #fdf1f1;
+
+  --color-accent: #d90000;
   --color-surface: #ffffff;
-  --color-fg: #04250f;
-  --color-fg-soft: #04250f;
-  --color-muted: #48604f;
-  --color-subtle: #48604f;
-  --color-line: #04250f;
-  --color-line-strong: #04250f;
-  --color-accent: #1fc46a;
+  --color-fg: #140506;
+  --color-fg-soft: #140506;
+  --color-muted: #6b4a4d;
+  --color-subtle: #6b4a4d;
+  --color-line: #140506;
+  --color-line-strong: #140506;
   --font-sans: 'Sofia Sans Variable', system-ui, sans-serif;
   --g: 18px;
+  --tabs-h: 60px;
 
   color-scheme: light;
   background: #ffffff;
-  color: #04250f;
+  color: #140506;
   font-family: 'Sofia Sans Variable', system-ui, sans-serif;
   min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
 }
 
 @media (min-width: 640px) {
@@ -35,33 +48,92 @@
   line-height: 0.8;
 }
 
+/* Pointer on every enabled control; not-allowed on disabled ones. */
+.ship button:not(:disabled):not([aria-disabled='true']),
+.ship a[href],
+.ship [role='tab']:not(:disabled),
+.ship [role='switch']:not(:disabled),
+.ship summary,
+.ship label:has(> button),
+.ship label:has(> input[type='checkbox']),
+.ship label:has(> select) {
+  cursor: pointer;
+}
+
+.ship button:disabled,
+.ship button[aria-disabled='true'],
+.ship [role='switch']:disabled,
+.ship [role='tab']:disabled {
+  cursor: not-allowed;
+}
+
 .ship :focus-visible {
-  outline: 3px solid #04250f;
+  outline: 3px solid #140506;
   outline-offset: 2px;
 }
 
 .ship .on-dark {
-  background: #04250f;
+  background: #140506;
   color: #ffffff;
 }
 
-.ship .on-dark :focus-visible {
-  outline-color: #1fc46a;
+.ship .on-dark :focus-visible,
+.ship .bg-accent :focus-visible,
+.ship .course :focus-visible {
+  outline-color: #ffffff;
 }
 
 html:has(.ship),
 html:has(.ship) body {
   background: #ffffff;
-  color: #04250f;
+  color: #140506;
   scroll-behavior: smooth;
 }
 
 /* Masthead: the wordmark runs nearly the full width. 390px gives 98px, 1280px gives 330px. */
 .ship .masthead {
   font-size: clamp(60px, calc(-3.7px + 26.07vw), 370px);
-  padding-bottom: 0.24em;
+  padding-bottom: 0.1em;
   max-width: 100%;
   white-space: nowrap;
+}
+
+/*
+ * Header on red. Phone: badge left of the name, the name fills the rest of the width. Desktop: the name fills
+ * about 55% of the width, centred against the dragon art at the right. Nothing overlaps the letters.
+ */
+.ship .head-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 16px;
+  padding-bottom: 20px;
+}
+.ship .head-main { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 10px; }
+.ship .head-top { line-height: 1.2; }
+.ship .head-team { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.ship .head-badge { width: 48px; height: 48px; flex: none; }
+.ship .head-name {
+  font-size: clamp(56px, 20vw, 240px);
+  line-height: 0.8;
+  padding-bottom: 0.22em;
+  white-space: nowrap;
+  min-width: 0;
+}
+.ship .head-hero { width: 200px; height: 200px; flex: none; }
+.ship .head-hero-wrap { display: flex; justify-content: center; }
+.ship .head-team.signed-out { display: none; }
+.ship .head-dragon { display: none; }
+
+@media (min-width: 640px) {
+  .ship .head-row { align-items: center; padding-top: 16px; padding-bottom: 16px; }
+  .ship .head-team { gap: 0; }
+  .ship .head-team.signed-out { display: flex; }
+  .ship .head-hero-wrap { display: none; }
+  .ship .head-badge { display: none; }
+  .ship .head-name { font-size: clamp(96px, 15vw, 240px); }
+  .ship .head-dragon { display: block; width: 36%; max-width: 420px; height: auto; flex: none; }
 }
 
 /*
@@ -72,11 +144,13 @@ html:has(.ship) body {
   display: flex;
   flex-direction: column;
   row-gap: 40px;
+  flex: 1 0 auto;
 }
 
 .ship .split-team { row-gap: 0; }
 
 .ship .a-aside { display: contents; }
+.ship .aside-stick { display: contents; }
 .ship .a-next { order: 0; }
 .ship .a-tabs {
   order: 1;
@@ -84,7 +158,7 @@ html:has(.ship) body {
   top: 0;
   z-index: 20;
   background: #ffffff;
-  border-bottom: 3px solid #04250f;
+  border-bottom: 3px solid #140506;
   margin-inline: calc(var(--g) * -1);
   padding-inline: var(--g);
 }
@@ -98,6 +172,10 @@ html:has(.ship) body {
 .ship #who-picker { scroll-margin-top: 84px; }
 
 @media (min-width: 1024px) {
+  .ship {
+    --tabs-h: 62px;
+  }
+
   .ship .split {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 420px;
@@ -105,23 +183,388 @@ html:has(.ship) body {
     row-gap: 0;
     align-items: stretch;
   }
-  .ship .split-team { grid-template-areas: "tabs tabs" "main aside" "foot foot"; }
-  .ship .split-public { grid-template-areas: "bio code" "main code"; }
+  .ship .split-team {
+    grid-template-areas: 'tabs tabs' 'main aside' 'foot foot';
+    grid-template-rows: auto 1fr auto;
+  }
+  .ship .split-public {
+    grid-template-areas: 'bio code' 'main code';
+    grid-template-rows: auto 1fr;
+  }
 
   .ship .a-aside {
     display: flex;
     flex-direction: column;
     grid-area: aside;
     margin-right: calc(var(--g) * -1);
+    background: #140506;
+    color: #ffffff;
   }
-  .ship .split-team .a-next { margin-inline: 0; }
-  .ship .split-team .a-cost { flex: 1; margin-inline: 0; }
-  .ship .split-team .a-tabs { grid-area: tabs; position: static; order: 0; }
-  .ship .split-team .a-main { padding-bottom: 48px; }
-  .ship .split-team .a-main { grid-area: main; order: 0; padding-top: 40px; }
+  .ship .aside-stick {
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: var(--tabs-h);
+  }
+  .ship .split-team .a-next,
+  .ship .split-team .a-cost { margin-inline: 0; }
+  .ship .split-team .a-tabs { grid-area: tabs; order: 0; }
+  .ship .split-team .a-main { grid-area: main; order: 0; padding-top: 40px; padding-bottom: 40px; }
   .ship .a-foot { grid-area: foot; order: 0; }
 
   .ship .split-public .a-bio { grid-area: bio; order: 0; padding-top: 48px; }
-  .ship .split-public .a-main { grid-area: main; order: 0; padding-top: 48px; }
+  .ship .split-public .a-main { grid-area: main; order: 0; padding-top: 48px; padding-bottom: 48px; }
   .ship .split-public .a-code { grid-area: code; order: 0; margin: 0 calc(var(--g) * -1) 0 0; }
+}
+
+/* Tab bar: one underline that slides, a thin red line on hover, and a panel that slides in by tab order. */
+.ship .tabbar {
+  position: relative;
+}
+
+.ship .tab-ind {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 6px;
+  background: #d90000;
+  pointer-events: none;
+  transition: transform 260ms ease-out, width 260ms ease-out;
+}
+
+.ship .tabbar [role='tab'] {
+  transition: color 160ms ease-out;
+}
+
+.ship .tabbar [role='tab']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: #d90000;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 200ms ease-out;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .ship .tabbar [role='tab']:not([aria-selected='true']):hover {
+    color: #140506;
+  }
+  .ship .tabbar [role='tab']:not([aria-selected='true']):hover::after {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(8px * var(--dir, 1)));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ship .tab-panel {
+  animation: panel-in 240ms ease-out backwards;
+}
+
+/*
+ * The panel wrapper clips at the page gutter, so the bleed and the slide stay inside the page. The slide's start position is 8px out, and a finished animation
+ * still counts toward layout width, so without this the page would scroll sideways. The margin keeps the
+ * red row bleed visible.
+ */
+.ship .tab-wrap {
+  overflow: clip;
+  overflow-clip-margin: var(--g);
+}
+
+/*
+ * Buttons: outlined ones fill with ink from the left on hover, and the text turns white. The fill is a background
+ * gradient, not a pseudo-element, so it adds no layout width. Solid ones darken; all presses shrink to .97.
+ */
+.ship .btn-line {
+  background-image: linear-gradient(#140506, #140506);
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  background-size: 0% 100%;
+  transition: color 200ms ease-out, background-size 240ms ease-out, transform 120ms ease-out;
+}
+
+.ship .btn-line.on-ink {
+  background-image: linear-gradient(#ffffff, #ffffff);
+}
+
+@media (hover: hover) {
+  .ship .btn-line:not(:disabled):hover {
+    background-size: 100% 100%;
+    color: #ffffff;
+  }
+  .ship .btn-line.on-ink:not(:disabled):hover {
+    color: #140506;
+  }
+}
+
+.ship button:not(:disabled):active,
+.ship .btn-solid:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.ship .btn-solid {
+  transition: background-color 200ms ease-out, transform 120ms ease-out;
+}
+
+/* Schedule rows and regatta rows: pale band bleeds to the column edges on hover. */
+.ship .row {
+  margin-inline: calc(var(--g) * -1);
+  padding-inline: var(--g);
+}
+
+.ship .row .big-date {
+  display: inline-block;
+  transition: color 200ms ease-out, transform 200ms ease-out;
+}
+
+.ship .place-link {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 0% 1.5px;
+  text-decoration: none;
+  transition: background-size 220ms ease-out, color 200ms ease-out;
+}
+
+@media (hover: hover) {
+  .ship .row {
+    transition: background-color 200ms ease-out;
+  }
+  .ship .row:hover {
+    background-color: #fdf1f1;
+  }
+  .ship .row:hover .big-date {
+    color: #d90000;
+    transform: translateX(4px);
+  }
+  .ship .place-link:hover {
+    background-size: 100% 1.5px;
+  }
+}
+
+/* A highlighted row after a regatta marker is tapped. */
+@keyframes row-flash {
+  from {
+    background-color: #ffffff;
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+.ship .row-flash {
+  animation: row-flash 1.6s ease-out;
+}
+
+/* Expanding panels. The grid row grows from 0fr to 1fr. */
+@keyframes grow-rows {
+  from {
+    grid-template-rows: 0fr;
+  }
+  to {
+    grid-template-rows: 1fr;
+  }
+}
+
+.ship .expand {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: grow-rows 220ms ease-out both;
+}
+
+.ship .expand > div {
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+
+/* A number that rolls when it changes. */
+@keyframes roll-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ship .roll {
+  display: inline-block;
+  animation: roll-in 300ms ease-out both;
+}
+
+/* Race day icons and small flat marks. */
+.ship .icon {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+
+/*
+ * Season course under the header: the boat in the water at left, the regatta flags at right, two dark red wave
+ * layers along the bottom. Phone is 132px tall, desktop 210px. The boat moves right with time (--t, 0 to 1).
+ */
+.ship .course {
+  position: relative;
+  height: 132px;
+  background: var(--ink);
+  color: #ffffff;
+  overflow: hidden;
+  --base: 56%;
+  --pad: 16px;
+  --mb: 20px;
+  --boat-w: 190px;
+  --boat-b: 19px;
+  --wave-h: 30px;
+}
+.ship .course .wave {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 200%;
+  height: var(--wave-h);
+  animation: drift 9s linear infinite;
+}
+.ship .course .wave-front { height: calc(var(--wave-h) - 4px); animation-duration: 7s; z-index: 2; }
+.ship .course-boat {
+  position: absolute;
+  bottom: var(--boat-b);
+  width: var(--boat-w);
+  left: calc(var(--pad) + var(--t, 0) * (var(--base) - var(--boat-w) - 10px - var(--pad)));
+  z-index: 1;
+}
+.ship .course-img { display: block; width: 100%; height: auto; }
+.ship .course-bob { transform-origin: 50% 70%; animation: bob 3.4s ease-in-out infinite; }
+.ship .course-markers {
+  position: absolute;
+  top: 0;
+  bottom: var(--mb);
+  left: var(--base);
+  right: var(--pad);
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  z-index: 1;
+}
+.ship .marker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  color: #ffffff;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-align: center;
+}
+.ship .marker-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.ship .marker-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.ship .marker-date { font-weight: 600; }
+.ship .marker:not(.is-next) .marker-title { display: none; }
+.ship .marker-flag { display: block; width: 17px; height: 26px; flex: none; transition: transform 200ms ease-out; }
+@media (hover: hover) {
+  .ship .marker:hover .marker-flag { transform: translateY(-3px); }
+}
+.ship .marker:focus-visible { outline-offset: 2px; }
+
+@media (min-width: 640px) {
+  .ship .course {
+    height: 210px;
+    --base: 45%;
+    --pad: 48px;
+    --mb: 30px;
+    --boat-w: 480px;
+    --boat-b: 30px;
+    --wave-h: 48px;
+  }
+  .ship .marker:not(.is-next) .marker-title { display: -webkit-box; }
+  .ship .marker-label { font-size: 17px; }
+  .ship .marker-flag { width: 22px; height: 34px; }
+}
+
+/* Wave drift and boat bob. Half the wave width is one full loop (the pattern repeats 16 times in that half). */
+@keyframes drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(3px) rotate(-0.8deg); }
+}
+.ship .course.is-paused .wave,
+.ship .course.is-paused .course-bob {
+  animation-play-state: paused;
+}
+
+/* Footer: one compact row after the content. */
+.ship .a-foot {
+  border-top: 1px solid #140506;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.ship .split-team .a-foot {
+  margin-top: 0;
+}
+
+@media (max-width: 1023px) {
+  .ship .split-team .a-foot {
+    margin-top: 32px;
+  }
+}
+
+/* Reduced motion: no drift, bob, strokes, glide, slides or counting. Final states show at once. */
+@media (prefers-reduced-motion: reduce) {
+  .ship *,
+  .ship *::before,
+  .ship *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .ship .row-flash {
+    background-color: #fdf1f1;
+  }
+  .ship .marker-flag {
+    transform: none !important;
+  }
+}
+
+
+/* Survey bars print at their full length, whatever has scrolled into view. */
+@media print {
+  .ship .survey-fill { width: var(--pct) !important; transition: none !important; }
 }

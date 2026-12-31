@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { saveDoc } from '../api'
 import type { Rsvps, ShipContent, ShipDoc } from '../types'
-import { cleanContent, validateContent } from '../validate'
+import { cleanContent, surveyOf, validateContent } from '../validate'
 import { contentOf, keyOf, type Edit } from './shared'
 
 export type SaveState = 'idle' | 'saving' | 'saved'
 
 /** Editor state: the draft, the last saved document, and saving with conflict handling. */
+/** Pages saved before surveys existed have no survey. Every doc the editor holds has one. */
+const withSurvey = (d: ShipDoc): ShipDoc => ({ ...d, survey: surveyOf(d.survey) })
+
 export function useDoc(initialDoc: ShipDoc, initialRsvps: Rsvps) {
-  const [doc, setDoc] = useState(initialDoc)
+  const [doc, setDoc] = useState(() => withSurvey(initialDoc))
   const [rsvps, setRsvps] = useState(initialRsvps)
   const [draft, setDraft] = useState<ShipContent>(() => contentOf(initialDoc))
   const [saveState, setSaveState] = useState<SaveState>('idle')
@@ -51,9 +54,9 @@ export function useDoc(initialDoc: ShipDoc, initialRsvps: Rsvps) {
     setConflict(null)
     const res = await saveDoc(baseVersion, cleanContent(content))
     if (res.ok) {
-      setDoc(res.data.doc)
+      setDoc(withSurvey(res.data.doc))
       setRsvps(res.data.rsvps)
-      if (keyOf(draftRef.current) === sentKey) setDraft(contentOf(res.data.doc))
+      if (keyOf(draftRef.current) === sentKey) setDraft(contentOf(withSurvey(res.data.doc)))
       setSaveState('saved')
       return
     }

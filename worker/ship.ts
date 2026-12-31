@@ -13,7 +13,7 @@
 //
 // Configuration is set outside the repo. The worker reads it from its environment.
 
-import { EMPTY_DOC, SEASON_LAND, sortEvents } from '../src/ship/types'
+import { EMPTY_DOC, SEASON_LAND, sortEvents, type Survey } from '../src/ship/types'
 import type {
   Answer,
   ConnectorInfo,
@@ -28,7 +28,7 @@ import type {
   ShipEvent,
   TeamView,
 } from '../src/ship/types'
-import { cleanContent, validateContent } from '../src/ship/validate'
+import { cleanContent, surveyOf, validateContent } from '../src/ship/validate'
 import { verifyAccessJwt } from './dates'
 import { CONNECTOR_LIMIT, cleanLabel, hashConnectorKey, newConnectorKey } from './shipKeys'
 import { handleShipMcp } from './shipMcp'
@@ -157,7 +157,7 @@ export class ShipStore {
   }
 
   private async snapshot(): Promise<Snapshot> {
-    const doc = withPayEmail((await this.storage.get<ShipDoc>('doc')) ?? EMPTY_DOC)
+    const doc = withSurvey(withPayEmail((await this.storage.get<ShipDoc>('doc')) ?? EMPTY_DOC))
     const rsvps = (await this.storage.get<Rsvps>('rsvps')) ?? {}
     const codeVersion = (await this.storage.get<number>('codeVersion')) ?? 0
     return { doc, rsvps, codeVersion }
@@ -177,7 +177,7 @@ export class ShipStore {
     if (baseVersion !== cur.doc.version) {
       return json({ error: 'Someone saved changes since you loaded the page.', current: cur.doc }, 409)
     }
-    const content = cleanContent(keepPayEmail(body.content as ShipContent, cur.doc.payEmail))
+    const content = cleanContent(keepSurvey(keepPayEmail(body.content as ShipContent, cur.doc.payEmail), cur.doc.survey))
     return this.commit(cur, content, cur.rsvps, actorOf(body.email), summary)
   }
 
@@ -209,6 +209,8 @@ export class ShipStore {
       payments: old.doc.payments,
       members: old.doc.members,
       raceDay: old.doc.raceDay,
+      // Older versions have no survey. Going back to one keeps the survey as it is now.
+      survey: old.doc.survey === undefined ? cur.doc.survey : surveyOf(old.doc.survey),
     }
     const problem = validateContent(content)
     if (problem) return json({ error: problem }, 400)
@@ -434,6 +436,13 @@ function withPayEmail(doc: ShipDoc): ShipDoc {
 /** A save with no payEmail comes from a tab that was open before the field existed. It keeps the stored address. */
 const keepPayEmail = (content: ShipContent, current: string): ShipContent =>
   content.payEmail === undefined ? { ...content, payEmail: current } : content
+
+/** Reads give every page a survey. Stored pages from before surveys existed read as an empty one. */
+const withSurvey = (doc: ShipDoc): ShipDoc => ({ ...doc, survey: surveyOf(doc.survey) })
+
+/** A save with no survey keeps the stored survey, the same as payEmail. */
+const keepSurvey = (content: ShipContent, current: Survey): ShipContent =>
+  content.survey === undefined ? { ...content, survey: current } : content
 
 async function readStoreBody(request: Request): Promise<Obj> {
   try {
@@ -675,6 +684,7 @@ async function pageData(env: ShipEnv, snap: Snapshot | null, teamAccess: boolean
       costs: doc.costs.map(teamGroup),
       members: doc.members.map((m) => ({ id: m.id, name: m.name })),
       raceDay: doc.raceDay.map((c) => ({ id: c.id, title: c.title, body: c.body })),
+      survey: surveyOf(doc.survey),
       payments: doc.payments.map((p) => ({ id: p.id, label: p.label, amount: p.amount, due: p.due })),
       rsvps: snap.rsvps,
       calendar: `/shiptalkers/calendar.ics?key=${await calendarKey(secret, snap.codeVersion)}`,

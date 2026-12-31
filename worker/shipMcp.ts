@@ -17,6 +17,7 @@ import {
   type Payment,
   type Rsvps,
   type ShipContent,
+  type SurveyQuestion,
   type ShipDoc,
   type ShipEvent,
 } from '../src/ship/types'
@@ -25,6 +26,7 @@ import {
   MAX_AMOUNT,
   MAX_ITEM_TOTAL,
   MAX_PEOPLE,
+  SURVEY,
   cleanContent,
   isClockTime,
   isDateOrMonth,
@@ -401,6 +403,7 @@ const contentOf = (doc: ShipDoc): ShipContent =>
     payments: doc.payments,
     members: doc.members,
     raceDay: doc.raceDay,
+    survey: doc.survey,
   })
 
 async function readState(ctx: Ctx): Promise<Snapshot> {
@@ -582,6 +585,26 @@ const EVENT_SCHEMA = {
   },
 }
 
+/** The questions a set_survey call gives, with new ids. Shape checks here; limits are checked when the page is validated. */
+function surveyQuestions(raw: unknown): SurveyQuestion[] {
+  if (raw === undefined) return []
+  if (!Array.isArray(raw)) fail('questions must be a list.')
+  return (raw as unknown[]).map((item, i) => {
+    if (!isObj(item)) fail(`Question ${i + 1} must be an object.`)
+    const q = item as Args
+    const question = textArg(q, 'question', SURVEY.question, true) as string
+    if (!Array.isArray(q.options)) fail(`Question ${i + 1} options must be a list.`)
+    const options = (q.options as unknown[]).map((o, j) => {
+      if (!isObj(o)) fail(`Option ${j + 1} of question ${i + 1} must be an object.`)
+      const opt = o as Args
+      const label = textArg(opt, 'label', SURVEY.label, true) as string
+      const votes = intArg(opt, 'votes', 0, SURVEY.count, true) as number
+      return { id: crypto.randomUUID(), label, votes }
+    })
+    return { id: crypto.randomUUID(), question, options }
+  })
+}
+
 const TOOLS: ToolDef[] = [
   {
     name: 'get_team',
@@ -637,6 +660,16 @@ const TOOLS: ToolDef[] = [
         })),
         members: roster.map((m) => ({ id: m.id, name: m.name })),
         race_day: doc.raceDay.map((c) => ({ id: c.id, title: c.title, body: c.body })),
+        survey: {
+          title: doc.survey.title,
+          responses: doc.survey.responses,
+          note: doc.survey.note,
+          questions: doc.survey.questions.map((q) => ({
+            id: q.id,
+            question: q.question,
+            options: q.options.map((o) => ({ id: o.id, label: o.label, votes: o.votes })),
+          })),
+        },
       }
     },
   },
@@ -1280,6 +1313,63 @@ const TOOLS: ToolDef[] = [
         const c = pick(d.raceDay, (x) => x.title, title, 'race day card')
         d.raceDay = d.raceDay.filter((x) => x.id !== c.id)
         return { result: { removed: c.title }, summary: `Removed race day card ${c.title}` }
+      })
+      return { ...w.result, saved: w.saved, version: w.version }
+    },
+  },
+  {
+    name: 'set_survey',
+    title: 'Set the survey results',
+    description:
+      'Replaces the whole survey: its title, how many people answered, a note, and each question with its options and vote counts. Totals only, never names. Leave out a part to clear it. Votes are counts, not percentages. The team sees the results under the roster.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        title: TEXT_OF('Survey title, like "Land training poll".', SURVEY.title),
+        responses: { type: 'integer', minimum: 0, maximum: SURVEY.count, description: 'How many people answered.' },
+        note: TEXT_OF('A short note shown under the results. Line breaks are kept.', SURVEY.note),
+        questions: {
+          type: 'array',
+          maxItems: SURVEY.questions,
+          description: 'Each question with its options.',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['question', 'options'],
+            properties: {
+              question: TEXT_OF('The question.', SURVEY.question),
+              options: {
+                type: 'array',
+                maxItems: SURVEY.options,
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: ['label', 'votes'],
+                  properties: {
+                    label: TEXT_OF('The option, like "Yes".', SURVEY.label),
+                    votes: { type: 'integer', minimum: 0, maximum: SURVEY.count, description: 'How many picked it.' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    annotations: WRITE,
+    run: async (ctx, a) => {
+      allowOnly(a, ['title', 'responses', 'note', 'questions'])
+      const title = textArg(a, 'title', SURVEY.title) ?? ''
+      const responses = intArg(a, 'responses', 0, SURVEY.count) ?? 0
+      const note = textArg(a, 'note', SURVEY.note) ?? ''
+      const questions = surveyQuestions(a.questions)
+      const w = await writeContent(ctx, (d) => {
+        d.survey = { title, responses, note, questions }
+        return {
+          result: { title, responses, questions: questions.length },
+          summary: `Saved the survey results (${questions.length} questions)`,
+        }
       })
       return { ...w.result, saved: w.saved, version: w.version }
     },

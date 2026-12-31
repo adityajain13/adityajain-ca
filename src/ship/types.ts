@@ -55,6 +55,12 @@ export type Payment = {
 
 export type Member = { id: string; name: string }
 
+export type SurveyOption = { id: string; label: string; votes: number }
+export type SurveyQuestion = { id: string; question: string; options: SurveyOption[] }
+/** Totals only: how many people answered, and how often each option was picked. Never names. */
+export type Survey = { title: string; responses: number; note: string; questions: SurveyQuestion[] }
+export const EMPTY_SURVEY: Survey = { title: '', responses: 0, note: '', questions: [] }
+
 export type InfoCard = { id: string; title: string; body: string }
 
 export type ShipDoc = {
@@ -73,6 +79,7 @@ export type ShipDoc = {
   payments: Payment[]
   members: Member[]
   raceDay: InfoCard[]
+  survey: Survey
 }
 
 export type ShipContent = Omit<ShipDoc, 'version' | 'updatedAt' | 'updatedBy'>
@@ -93,7 +100,7 @@ export type PublicView = {
 /** What someone with the team code sees. No passcode, no record of who has paid. */
 export type TeamView = Pick<
   ShipDoc,
-  'updatedAt' | 'notice' | 'estimates' | 'payEmail' | 'events' | 'costs' | 'members' | 'raceDay'
+  'updatedAt' | 'notice' | 'estimates' | 'payEmail' | 'events' | 'costs' | 'members' | 'raceDay' | 'survey'
 > & {
   payments: Omit<Payment, 'paid'>[]
   rsvps: Rsvps
@@ -120,6 +127,7 @@ export const EMPTY_CONTENT: ShipContent = {
   payments: [],
   members: [],
   raceDay: [],
+  survey: { title: '', responses: 0, note: '', questions: [] },
 }
 
 export const EMPTY_DOC: ShipDoc = { version: 0, updatedAt: null, updatedBy: null, ...EMPTY_CONTENT }

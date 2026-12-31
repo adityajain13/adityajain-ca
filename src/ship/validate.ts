@@ -1,7 +1,7 @@
 // Checks and cleans the team's content before it is saved. Used by the Worker (which decides
 // what gets stored) and by the editor (for imported files). Errors are short sentences a person can read.
 
-import { EVENT_TYPES, sortEvents, type ShipContent } from './types'
+import { EMPTY_SURVEY, EVENT_TYPES, sortEvents, type ShipContent, type Survey } from './types'
 
 export const LIMITS = { events: 400, groups: 20, items: 40, payments: 40, members: 100, cards: 30 } as const
 export const CHARS = { short: 160, name: 60, long: 2000, body: 4000, time: 5, day: 10, code: 60, email: 160 } as const
@@ -9,6 +9,15 @@ const MIN_CODE = 6
 export const MAX_ITEM_TOTAL = 1_000_000
 export const MAX_PEOPLE = 200
 export const MAX_AMOUNT = 100_000
+export const SURVEY = {
+  questions: 20,
+  options: 12,
+  title: 120,
+  note: 2000,
+  question: 300,
+  label: 200,
+  count: 500,
+} as const
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/
 const RESERVED = new Set(['__proto__', 'constructor', 'prototype'])
@@ -175,6 +184,61 @@ function checkCard(v: unknown, n: number) {
   textOf(c.body, `${what} body`, CHARS.body)
 }
 
+function checkSurvey(v: unknown) {
+  const what = 'Survey'
+  const sv = objectOf(v, what)
+  textOf(sv.title, `${what} title`, SURVEY.title)
+  const responses = numberOf(sv.responses, `${what} responses`, 0, SURVEY.count)
+  if (!Number.isInteger(responses)) fail(`${what} responses must be a whole number.`)
+  textOf(sv.note, `${what} note`, SURVEY.note)
+  const questions = listOf(sv.questions, `${what} questions`, SURVEY.questions)
+  questions.forEach((q, i) => {
+    const qWhat = `${what} question ${i + 1}`
+    const qo = objectOf(q, qWhat)
+    idOf(qo.id, qWhat)
+    textOf(qo.question, `${qWhat} text`, SURVEY.question, true)
+    const options = listOf(qo.options, `${qWhat} options`, SURVEY.options)
+    options.forEach((o, j) => {
+      const oWhat = `${qWhat}, option ${j + 1}`
+      const oo = objectOf(o, oWhat)
+      idOf(oo.id, oWhat)
+      textOf(oo.label, `${oWhat} label`, SURVEY.label, true)
+      const votes = numberOf(oo.votes, `${oWhat} votes`, 0, SURVEY.count)
+      if (!Number.isInteger(votes)) fail(`${oWhat} votes must be a whole number.`)
+    })
+    uniqueIds(options.map((o) => String((o as Obj).id)), `${qWhat} options`)
+  })
+  uniqueIds(questions.map((q) => String((q as Obj).id)), `${what} questions`)
+}
+
+/** The survey as the page keeps it: trimmed text, whole numbers. Call it on a survey that passed checkSurvey. */
+function cleanSurvey(sv: Survey): Survey {
+  return {
+    title: sv.title.trim(),
+    responses: sv.responses,
+    note: sv.note.trim(),
+    questions: sv.questions.map((q) => ({
+      id: q.id,
+      question: q.question.trim(),
+      options: q.options.map((o) => ({ id: o.id, label: o.label.trim(), votes: o.votes })),
+    })),
+  }
+}
+
+/**
+ * Older stored content has no survey. Missing or invalid survey data reads as an empty survey,
+ * so old pages load fine. Used by the Worker when it reads content and by the editor when it loads.
+ */
+export function surveyOf(v: unknown): Survey {
+  if (v === undefined || v === null) return { ...EMPTY_SURVEY, questions: [] }
+  try {
+    checkSurvey(v)
+    return cleanSurvey(v as Survey)
+  } catch {
+    return { ...EMPTY_SURVEY, questions: [] }
+  }
+}
+
 function checkContent(x: unknown) {
   const c = objectOf(x, 'The content')
 
@@ -212,6 +276,9 @@ function checkContent(x: unknown) {
   const cards = listOf(c.raceDay, 'Race day cards', LIMITS.cards)
   cards.forEach((card, i) => checkCard(card, i + 1))
   uniqueIds(cards.map((card) => String((card as Obj).id)), 'Race day cards')
+
+  // Older files and older editors may have no survey. A missing survey is accepted and keeps what is stored.
+  if (c.survey !== undefined) checkSurvey(c.survey)
 }
 
 /** Null when the content can be saved, otherwise a sentence that says what to fix. */
@@ -267,5 +334,29 @@ export function cleanContent(x: ShipContent): ShipContent {
     })),
     members: x.members.map((m) => ({ id: m.id, name: m.name.trim() })),
     raceDay: x.raceDay.map((c) => ({ id: c.id, title: c.title.trim(), body: c.body.trim() })),
+    survey: surveyOf(x.survey),
   }
+}
+
+/**
+ * An import replaces the page with the file, except for what the file leaves out. A file with no team code or
+ * no e-Transfer email keeps the page's current ones. A file with no survey key keeps the current survey.
+ * Returns the content to show and a line for each thing that was kept, so the import summary can say so.
+ */
+export function mergeImport(incoming: ShipContent, current: ShipContent): { content: ShipContent; notes: string[] } {
+  const notes: string[] = []
+  const content: ShipContent = { ...incoming }
+  if (typeof incoming.passcode !== 'string' || incoming.passcode.trim() === '') {
+    content.passcode = current.passcode
+    notes.push('The file has no team code, so the page keeps its current code.')
+  }
+  if (typeof incoming.payEmail !== 'string' || incoming.payEmail.trim() === '') {
+    content.payEmail = current.payEmail
+    notes.push('The file has no e-Transfer email, so the page keeps its current one.')
+  }
+  if (incoming.survey === undefined) {
+    content.survey = current.survey
+    notes.push('The file has no survey, so the page keeps its current survey.')
+  }
+  return { content, notes }
 }

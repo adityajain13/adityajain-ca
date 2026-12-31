@@ -1,3 +1,4 @@
+import { BADGE_SMALL } from './brand'
 import { useState } from 'react'
 import { readInitialData } from './api'
 import { useHashTab } from './hooks'
@@ -10,6 +11,7 @@ import { CostsEditor } from './editor/Costs'
 import { PaymentsEditor } from './editor/Payments'
 import { RosterEditor } from './editor/Roster'
 import { RaceDayEditor } from './editor/RaceDay'
+import { SurveyEditor } from './editor/Survey'
 import { ConnectorEditor } from './editor/Connector'
 import { SaveBar } from './editor/SaveBar'
 import { useDoc } from './editor/useDoc'
@@ -25,9 +27,9 @@ export default function ShipEditor() {
 
   return (
     <div className="ship">
-      <header className="bg-accent text-[#04250f]">
+      <header className="bg-[#e60000] text-white">
         <div className="mx-auto max-w-[960px] px-[18px] pt-10 pb-10 sm:px-8 sm:pt-14 sm:pb-14">
-          <h1 className="display text-[64px] sm:text-[96px]">Edit Shiptalkers</h1>
+          <div className="flex items-center gap-4"><img src={BADGE_SMALL} alt="" width={36} height={36} className="h-9 w-9 shrink-0" /><h1 className="display text-[64px] sm:text-[96px]">Edit Shiptalkers</h1></div>
         </div>
       </header>
       <main className="mx-auto max-w-[960px] px-[18px] py-12 sm:px-8">
@@ -68,9 +70,9 @@ function Editing({ email, doc, rsvps }: Pick<Extract<EditData, { state: 'ready' 
 
   return (
     <div className="ship">
-      <header className="bg-accent text-[#04250f]">
+      <header className="bg-[#e60000] text-white">
         <div className="mx-auto max-w-[960px] px-[18px] pt-6 pb-8 sm:px-8 sm:pt-8 sm:pb-10">
-          <h1 className="display text-[64px] sm:text-[96px]">Edit Shiptalkers</h1>
+          <div className="flex items-center gap-4"><img src={BADGE_SMALL} alt="" width={36} height={36} className="h-9 w-9 shrink-0" /><h1 className="display text-[64px] sm:text-[96px]">Edit Shiptalkers</h1></div>
           <p className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-[18px] font-medium">
             <span>Signed in as {email}</span>
             <a href="/shiptalkers" className="underline underline-offset-4">
@@ -94,13 +96,14 @@ function Editing({ email, doc, rsvps }: Pick<Extract<EditData, { state: 'ready' 
         />
 
         <div className="py-10">
-          <TabPanel id="edit" tab={tab}>
+          <TabPanel id="edit" tab={tab} order={EDIT_TAB_IDS}>
             {tab === 'general' ? <GeneralEditor draft={ed.draft} edit={ed.edit} /> : null}
             {tab === 'schedule' ? <ScheduleEditor events={ed.draft.events} edit={ed.edit} /> : null}
             {tab === 'costs' ? <CostsEditor draft={ed.draft} edit={ed.edit} /> : null}
             {tab === 'payments' ? <PaymentsEditor draft={ed.draft} edit={ed.edit} /> : null}
             {tab === 'roster' ? <RosterEditor draft={ed.draft} edit={ed.edit} rsvps={ed.rsvps} /> : null}
             {tab === 'race' ? <RaceDayEditor draft={ed.draft} edit={ed.edit} /> : null}
+            {tab === 'survey' ? <SurveyEditor draft={ed.draft} edit={ed.edit} /> : null}
             {tab === 'claude' ? (
               <ConnectorEditor dirty={ed.dirty} version={ed.doc.version} onRestored={ed.adopt} />
             ) : null}

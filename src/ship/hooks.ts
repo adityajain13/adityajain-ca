@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 function readHash<T extends string>(ids: readonly T[], fallback: T): T {
   const hash = window.location.hash.slice(1)
@@ -46,4 +46,51 @@ export function useMe(): [string | null, (id: string | null) => void] {
     }
   }
   return [me, choose]
+}
+
+/** True when the visitor asks for less motion. Read once per call, so a later change applies on the next render. */
+export function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+}
+
+/** The current time, refreshed every `ms` milliseconds. */
+export function useNow(ms: number): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), ms)
+    return () => window.clearInterval(id)
+  }, [ms])
+  return now
+}
+
+/**
+ * A number that counts smoothly to `target` over `ms` milliseconds. Reduced motion jumps straight to it.
+ * A new target part-way through a count starts from where the number is now.
+ */
+export function useCountTo(target: number, ms = 300): number {
+  const [shown, setShown] = useState(target)
+  const current = useRef(target)
+
+  useEffect(() => {
+    if (prefersReducedMotion() || current.current === target) {
+      current.current = target
+      setShown(target)
+      return
+    }
+    const from = current.current
+    const start = performance.now()
+    let frame = 0
+    const step = (t: number) => {
+      const p = Math.min(1, (t - start) / ms)
+      const eased = 1 - (1 - p) ** 3
+      current.current = from + (target - from) * eased
+      setShown(current.current)
+      if (p < 1) frame = requestAnimationFrame(step)
+      else current.current = target
+    }
+    frame = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frame)
+  }, [target, ms])
+
+  return shown
 }

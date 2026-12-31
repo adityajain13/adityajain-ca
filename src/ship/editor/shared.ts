@@ -11,6 +11,7 @@ export const EDIT_TABS = [
   { id: 'payments', label: 'Payments' },
   { id: 'roster', label: 'Roster' },
   { id: 'race', label: 'Race day' },
+  { id: 'survey', label: 'Survey' },
   { id: 'claude', label: 'Claude' },
 ] as const
 
@@ -30,6 +31,7 @@ export const contentOf = (x: ShipContent): ShipContent => ({
   payments: x.payments,
   members: x.members,
   raceDay: x.raceDay,
+  survey: x.survey,
 })
 
 export const keyOf = (x: ShipContent): string => JSON.stringify(contentOf(x))

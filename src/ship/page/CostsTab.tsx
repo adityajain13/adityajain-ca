@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import type { Payment } from '../types'
 import { money, share } from '../types'
-import { Stepper, Switch } from '../ui'
+import { Expand, Stepper, Switch } from '../ui'
+import { useCountTo } from '../hooks'
 import { btnText, card, h3 } from '../styles'
 import { lowerFirst, shortDate, ways } from '../lib'
 import { STEP_MAX, STEP_MIN, type CostCalc, type CostRow } from './costCalc'
@@ -15,10 +16,11 @@ type Props = {
 }
 
 export function CostsTab({ calc, estimates, payments, payEmail }: Props) {
+  const total = useCountTo(calc.total)
   return (
     <div className="flex flex-col gap-12">
       {estimates ? (
-        <div className="border-2 border-line bg-accent p-5">
+        <div className="border-2 border-line bg-accent p-5 text-white">
           <p className="text-[18px] font-bold">These are estimates. Headcount, regattas and payment dates can still change.</p>
         </div>
       ) : null}
@@ -29,7 +31,7 @@ export function CostsTab({ calc, estimates, payments, payEmail }: Props) {
             Per person
           </h2>
           <p aria-live="polite" className="display mt-2 text-[84px] tabular-nums sm:text-[120px]">
-            {money(calc.total)}
+            {money(total)}
           </p>
         </div>
         <StackedBar segments={calc.segments} />
@@ -82,7 +84,7 @@ function StackedBar({ segments }: { segments: { id: string; label: string; amoun
   const sum = segments.reduce((s, x) => s + x.amount, 0)
   return (
     <div className="flex flex-col gap-4">
-      <div aria-hidden="true" className="flex h-7 w-full overflow-hidden border-2 border-line bg-ink">
+      <div aria-hidden="true" className="flex h-7 w-full overflow-hidden border-2 border-line bg-surface">
         {sum > 0
           ? segments
               .filter((s) => s.amount > 0)
@@ -116,7 +118,14 @@ function GroupCard({ row, inCount, calc }: { row: CostRow; inCount: number; calc
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h4 className="text-[22px] font-bold">{g.label}</h4>
-          <p className="mt-1 text-[17px] text-muted">{on ? `${money(amount)} per person` : 'Not included'}</p>
+          {on ? (
+            <p className="mt-1 flex items-baseline gap-2">
+              <span className="display text-[56px] tabular-nums sm:text-[72px]">{money(amount)}</span>
+              <span className="text-[17px] text-muted">per person</span>
+            </p>
+          ) : (
+            <p className="mt-1 text-[17px] text-muted">Not included</p>
+          )}
         </div>
         {g.optional ? (
           <div className="shrink-0">
@@ -149,6 +158,7 @@ function GroupCard({ row, inCount, calc }: { row: CostRow; inCount: number; calc
         </button>
       </div>
       {open ? (
+        <Expand>
         <ul className="flex flex-col border-t-2 border-line">
           {g.items.map((it) => {
             const split = people ?? it.people
@@ -162,6 +172,7 @@ function GroupCard({ row, inCount, calc }: { row: CostRow; inCount: number; calc
             )
           })}
         </ul>
+        </Expand>
       ) : null}
     </section>
   )

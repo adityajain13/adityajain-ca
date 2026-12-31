@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { lockTeam, readInitialData, sendRsvp, unlockTeam } from './api'
 import { answerOf, PAGE_TAB_IDS, withAnswer, type PageTab } from './lib'
 import { useHashTab, useMe } from './hooks'
 import type { Answer, PageData, Rsvps, TeamView } from './types'
+import { surveyOf } from './validate'
 
 // All state, data and handlers for the public Shiptalkers page. The components only render what this returns.
 
@@ -22,7 +23,11 @@ export function useShip() {
   const [tab, setTab] = useHashTab<PageTab>(PAGE_TAB_IDS, 'schedule')
   const [storedMe, setStoredMe] = useMe()
 
-  const team: TeamView | null = data.team
+  // Older pages may have no survey. Reading gives every team view one.
+  const team: TeamView | null = useMemo(
+    () => (data.team ? { ...data.team, survey: surveyOf(data.team.survey) } : null),
+    [data.team],
+  )
   const meId =
     team !== null && storedMe !== null && team.members.some((m) => m.id === storedMe) ? storedMe : null
 

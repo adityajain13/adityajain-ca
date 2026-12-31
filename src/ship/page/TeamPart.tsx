@@ -3,9 +3,9 @@ import type { Answer, TeamView } from '../types'
 import { sortEvents } from '../types'
 import { ErrorLine, TabBar, TabPanel } from '../ui'
 import { btnText } from '../styles'
-import { isPast, nextDated, PAGE_TABS, formatStamp, todayKey, type PageTab } from '../lib'
+import { nextDated, nextRegattaOf, PAGE_TABS, PAGE_TAB_IDS, formatStamp, todayKey, type PageTab } from '../lib'
 import { WhoAreYou, WHO_ID } from './WhoAreYou'
-import { ScheduleTab } from './ScheduleTab'
+import { ScheduleTab, type RowFocus } from './ScheduleTab'
 import { CostsTab } from './CostsTab'
 import { TeamTab } from './TeamTab'
 import { RaceDayTab } from './RaceDayTab'
@@ -24,16 +24,17 @@ type Props = {
   onAnswer: (key: string, memberId: string, answer: Answer | null) => Promise<void>
   answerError: string
   onForget: () => Promise<string>
+  focus: RowFocus | null
 }
 
 // The team view. Its direct children sit in the page's .split container, which places them per breakpoint.
-export function TeamPart({ team, calc, editor, meId, tab, onTab, onPickMe, onAnswer, answerError, onForget }: Props) {
+export function TeamPart({ team, calc, editor, meId, tab, onTab, onPickMe, onAnswer, answerError, onForget, focus }: Props) {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [forgetError, setForgetError] = useState('')
   const today = todayKey()
   const events = sortEvents(team.events)
   const next = nextDated(events, today)
-  const regatta = events.find((e) => e.type === 'regatta' && !e.cancelled && !isPast(e, today))
+  const regatta = nextRegattaOf(events, today)
   // The Next up band shows the e-Transfer address only when the next thing is a deadline with a payment due that day.
   const payNow =
     next?.type === 'deadline' && team.payEmail !== '' && team.payments.some((p) => p.due !== '' && p.due === next.date)
@@ -54,15 +55,18 @@ export function TeamPart({ team, calc, editor, meId, tab, onTab, onPickMe, onAns
   return (
     <>
       <div className="a-aside">
-        <NextUp
-          next={next}
-          today={today}
-          regatta={regatta}
-          regattaIn={regattaIn}
-          payEmail={payNow ? team.payEmail : ''}
-          className={tab === 'costs' ? 'flex-1' : ''}
-        />
-        <CostPanel calc={calc} estimates={team.estimates} onOpenCosts={() => onTab('costs')} className={costClass} />
+        <div className="aside-stick">
+          <NextUp
+            next={next}
+            today={today}
+            regatta={regatta}
+            regattaIn={regattaIn}
+            rosterSize={team.members.length}
+            payEmail={payNow ? team.payEmail : ''}
+            className={tab === 'costs' ? 'flex-1' : ''}
+          />
+          <CostPanel calc={calc} estimates={team.estimates} onOpenCosts={() => onTab('costs')} className={costClass} />
+        </div>
       </div>
 
       <div className="a-tabs">
@@ -86,7 +90,7 @@ export function TeamPart({ team, calc, editor, meId, tab, onTab, onPickMe, onAns
         />
         <div className="mt-6">
           {answerError ? <ErrorLine message={answerError} /> : null}
-          <TabPanel id="team" tab={tab}>
+          <TabPanel id="team" tab={tab} order={PAGE_TAB_IDS}>
             {tab === 'schedule' ? (
               <ScheduleTab
                 events={events}
@@ -98,6 +102,7 @@ export function TeamPart({ team, calc, editor, meId, tab, onTab, onPickMe, onAns
                 notice={team.notice}
                 onAnswer={onAnswer}
                 onNeedName={needName}
+                focus={focus}
               />
             ) : null}
             {tab === 'costs' ? (
@@ -108,6 +113,7 @@ export function TeamPart({ team, calc, editor, meId, tab, onTab, onPickMe, onAns
                 members={team.members}
                 rsvps={team.rsvps}
                 events={events}
+                survey={team.survey}
                 meId={meId}
                 onAnswer={onAnswer}
                 onNeedName={needName}
@@ -118,12 +124,10 @@ export function TeamPart({ team, calc, editor, meId, tab, onTab, onPickMe, onAns
         </div>
       </div>
 
-      <footer className="a-foot flex flex-col gap-4 border-t-2 border-line py-6 text-[17px] sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex flex-col gap-1">
-          {updated ? <p>Updated {updated}</p> : null}
-          <ErrorLine message={forgetError} />
-        </div>
-        <div className="flex flex-wrap gap-x-6 gap-y-2">
+      <footer className="a-foot flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 text-[16px]">
+        {forgetError ? <ErrorLine message={forgetError} className="w-full min-h-0" /> : null}
+        <p>{updated ? `Updated ${updated}` : ''}</p>
+        <div className="flex flex-wrap items-baseline gap-x-6">
           {editor ? (
             <a href="/shiptalkers/edit" className={btnText}>
               Edit

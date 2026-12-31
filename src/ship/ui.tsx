@@ -1,5 +1,5 @@
-import { useRef, type KeyboardEvent, type ReactNode } from 'react'
-import { btnDanger, btnIcon, btnText, hintText, labelText, tag } from './styles'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { btnConfirm, btnIcon, btnText, hintText, labelText, tag } from './styles'
 import { MONTHS, SHORT_MONTHS, mapsLink, parseKey } from './lib'
 
 // Shared controls for the Shiptalkers pages. Buttons and switches are custom: no native selects or checkboxes.
@@ -20,8 +20,15 @@ export function Segmented<T extends string>({
   allowClear?: boolean
   disabled?: boolean
 }) {
+  const index = options.findIndex((o) => o.value === value)
   return (
-    <div role="group" aria-label={label} className="grid grid-cols-3 border-2 border-line bg-ink">
+    <div role="group" aria-label={label} className="relative grid grid-cols-3 border-2 border-line bg-surface">
+      {/* The chosen fill slides between options. It sits under the buttons. */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-accent transition-transform duration-[240ms] ease-out"
+        style={{ transform: `translateX(${Math.max(index, 0) * 100}%)`, opacity: index >= 0 ? 1 : 0 }}
+      />
       {options.map((o, i) => {
         const pressed = value === o.value
         return (
@@ -31,8 +38,8 @@ export function Segmented<T extends string>({
             aria-pressed={pressed}
             disabled={disabled}
             onClick={() => onChange(pressed && allowClear ? null : o.value)}
-            className={`min-h-12 px-3 text-[18px] transition disabled:opacity-40 ${i > 0 ? 'border-l-2 border-line' : ''} ${
-              pressed ? 'bg-accent font-bold text-[#04250f]' : 'font-semibold text-fg hover:bg-surface'
+            className={`relative z-10 min-h-12 px-3 text-[18px] transition-colors duration-200 disabled:opacity-40 ${i > 0 ? 'border-l-2 border-line' : ''} ${
+              pressed ? 'font-bold text-white' : 'font-semibold text-fg hover:bg-[#fdf1f1]'
             }`}
           >
             {o.label}
@@ -75,7 +82,7 @@ export function Switch({
       >
         <span
           aria-hidden="true"
-          className={`relative block h-7 w-14 border-2 border-line transition-colors ${checked ? 'bg-accent' : 'bg-ink'}`}
+          className={`relative block h-7 w-14 border-2 border-line transition-colors ${checked ? 'bg-accent' : 'bg-surface'}`}
         >
           <span
             className={`absolute top-0.5 left-0.5 block size-5 bg-line transition-transform ${checked ? 'translate-x-7' : ''}`}
@@ -119,8 +126,8 @@ export function GroupField({ label, hint, children }: { label: string; hint?: st
 }
 
 /**
- * Always takes up its line, so showing a message never shifts the page. Errors are red.
- * On a dark panel, pass onDark for a red that reads on green-black.
+ * Always takes up its line, so showing a message never shifts the page. Errors are bold ink text with a small
+ * "!" in a filled ink circle. On a dark panel, pass onDark: white text with a white circle.
  */
 export function ErrorLine({
   message,
@@ -135,10 +142,29 @@ export function ErrorLine({
     <p
       role="status"
       aria-live="polite"
-      className={`min-h-6 text-[16px] font-semibold ${onDark ? 'text-[#ffb4ab]' : 'text-[#b42318]'} ${className}`}
+      className={`flex min-h-6 items-center gap-2 text-[16px] font-bold ${onDark ? 'text-white' : 'text-fg'} ${className}`}
     >
-      {message}
+      {message ? (
+        <span
+          aria-hidden="true"
+          className={`inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[13px] leading-none font-black ${
+            onDark ? 'bg-white text-fg' : 'bg-fg text-white'
+          }`}
+        >
+          !
+        </span>
+      ) : null}
+      <span>{message}</span>
     </p>
+  )
+}
+
+/** Opens its children with a grid row that grows from nothing. Mount it only while open. */
+export function Expand({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <div id={id} className="expand">
+      <div>{children}</div>
+    </div>
   )
 }
 
@@ -190,6 +216,22 @@ export function TabBar<T extends string>({
   className?: string
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([])
+  const [mark, setMark] = useState({ x: 0, w: 0 })
+
+  // One underline slides between tabs. It is measured from the selected tab, and again when the bar resizes.
+  useLayoutEffect(() => {
+    const measure = () => {
+      const index = tabs.findIndex((t) => t.id === value)
+      const el = refs.current[index]
+      if (el) setMark({ x: el.offsetLeft, w: el.offsetWidth })
+    }
+    measure()
+    const bar = refs.current[0]?.parentElement
+    if (!bar || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(bar)
+    return () => ro.disconnect()
+  }, [tabs, value])
 
   const move = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const last = tabs.length - 1
@@ -206,7 +248,7 @@ export function TabBar<T extends string>({
   }
 
   return (
-    <div role="tablist" aria-label={label} className={className}>
+    <div role="tablist" aria-label={label} className={`tabbar ${className}`}>
       {tabs.map((t, i) => {
         const selected = t.id === value
         return (
@@ -223,23 +265,50 @@ export function TabBar<T extends string>({
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(t.id)}
             onKeyDown={(e) => move(e, i)}
-            className={`relative min-h-14 min-w-0 flex-1 px-2 text-[18px] transition ${
-              selected ? 'font-bold text-fg' : 'font-semibold text-muted hover:text-fg'
+            className={`relative min-h-14 min-w-0 flex-1 px-2 text-[18px] transition-colors ${
+              selected ? 'font-bold text-fg' : 'font-semibold text-muted'
             }`}
           >
             {t.label}
-            {selected ? <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1.5 bg-accent" /> : null}
           </button>
         )
       })}
+      <span
+        aria-hidden="true"
+        className="tab-ind"
+        style={{ transform: `translateX(${mark.x}px)`, width: mark.w, opacity: mark.w > 0 ? 1 : 0 }}
+      />
     </div>
   )
 }
 
-export function TabPanel({ id, tab, children }: { id: string; tab: string; children: ReactNode }) {
+/**
+ * The panel for the open tab. Its content slides in 8px by tab order: from the right when moving to a later tab.
+ * `order` lists the tab ids in the order they sit on the bar.
+ */
+export function TabPanel({
+  id,
+  tab,
+  order = [],
+  children,
+}: {
+  id: string
+  tab: string
+  order?: readonly string[]
+  children: ReactNode
+}) {
+  const [seen, setSeen] = useState({ tab, dir: 1 })
+  if (seen.tab !== tab) {
+    const from = order.indexOf(seen.tab)
+    const to = order.indexOf(tab)
+    setSeen({ tab, dir: from === -1 || to === -1 || to >= from ? 1 : -1 })
+  }
+  // The inner box is keyed by tab, so each change of tab plays the slide again.
   return (
-    <div role="tabpanel" id={`${id}-panel-${tab}`} aria-labelledby={`${id}-tab-${tab}`} tabIndex={0} className="outline-none">
-      {children}
+    <div role="tabpanel" id={`${id}-panel-${tab}`} aria-labelledby={`${id}-tab-${tab}`} tabIndex={0} className="tab-wrap outline-none">
+      <div key={tab} className="tab-panel" style={{ '--dir': seen.dir } as CSSProperties}>
+        {children}
+      </div>
     </div>
   )
 }
@@ -253,21 +322,21 @@ export function DateBlock({ date, variant = 'event' }: { date: string; variant?:
   const month = SHORT_MONTHS[m - 1]
   if (d === null) {
     return (
-      <div aria-hidden="true" className="display text-[64px] sm:text-[92px]">
+      <div aria-hidden="true" className="display big-date text-[64px] sm:text-[92px]">
         {month}
       </div>
     )
   }
   if (variant === 'regatta') {
     return (
-      <div aria-hidden="true" className="display">
+      <div aria-hidden="true" className="display big-date">
         <div className="text-[108px] sm:text-[150px]">{d}</div>
         <div className="mt-2 text-[34px] sm:text-[44px]">{MONTHS[m - 1]}</div>
       </div>
     )
   }
   return (
-    <div aria-hidden="true" className="display">
+    <div aria-hidden="true" className="display big-date">
       <div className="text-[56px] sm:text-[72px]">{d}</div>
       <div className="mt-1 text-[24px] sm:text-[30px]">{month}</div>
     </div>
@@ -285,7 +354,7 @@ export function PlaceLink({ place, className = '' }: { place: string; className?
       href={mapsLink(place)}
       target="_blank"
       rel="noopener noreferrer"
-      className={`text-[17px] text-fg underline underline-offset-4 transition-colors hover:text-muted ${className}`}
+      className={`place-link text-[17px] text-fg underline underline-offset-4 transition-colors hover:text-[#c70000] ${className}`}
     >
       {place}
     </a>
@@ -296,7 +365,7 @@ export function ConfirmDelete({ onConfirm, onCancel }: { onConfirm: () => void; 
   return (
     <span className="flex flex-wrap items-center gap-1 text-[16px] text-fg">
       Delete?
-      <button type="button" className={btnDanger} onClick={onConfirm}>
+      <button type="button" className={btnConfirm} onClick={onConfirm}>
         Yes
       </button>
       <button type="button" className={btnText} onClick={onCancel}>

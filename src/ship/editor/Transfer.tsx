@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { ShipContent } from '../types'
-import { cleanContent, validateContent } from '../validate'
+import { cleanContent, mergeImport, validateContent } from '../validate'
 import { ErrorLine } from '../ui'
 import { btnPrimary, btnSecondary, btnText, card } from '../styles'
 import { contentOf } from './shared'
@@ -17,7 +17,7 @@ export function Transfer({
   prominent?: boolean
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
-  const [pending, setPending] = useState<ShipContent | null>(null)
+  const [pending, setPending] = useState<{ content: ShipContent; notes: string[] } | null>(null)
   const [message, setMessage] = useState('')
 
   const exportFile = () => {
@@ -46,7 +46,8 @@ export function Transfer({
       setMessage(problem)
       return
     }
-    setPending(cleanContent(parsed as ShipContent))
+    const merged = mergeImport(parsed as ShipContent, draft)
+    setPending({ content: cleanContent(merged.content), notes: merged.notes })
   }
 
   return (
@@ -86,16 +87,22 @@ export function Transfer({
       {pending ? (
         <div className="flex flex-col gap-3 border-2 border-line p-4">
           <p className="text-[17px]">
-            Importing replaces everything on this page with this file: {pending.events.length} events,{' '}
-            {pending.costs.length} cost groups, {pending.payments.length} payments, {pending.members.length} people and{' '}
-            {pending.raceDay.length} race day cards.
+            Importing replaces everything on this page with this file:{' '}
+            {pending.content.events.length} events, {pending.content.costs.length} cost groups,{' '}
+            {pending.content.payments.length} payments, {pending.content.members.length} people and{' '}
+            {pending.content.raceDay.length} race day cards and {pending.content.survey.questions.length} survey questions.
           </p>
+          {pending.notes.map((note) => (
+            <p key={note} className="text-[17px]">
+              {note}
+            </p>
+          ))}
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               className={btnPrimary}
               onClick={() => {
-                onReplace(pending)
+                onReplace(pending.content)
                 setPending(null)
               }}
             >

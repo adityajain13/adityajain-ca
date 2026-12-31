@@ -231,3 +231,59 @@ export function dayLine(date: string, start = '', end = ''): string {
   const times = timeRange(start, end)
   return times ? `${day}, ${times}` : day
 }
+
+/**
+ * The instant a Toronto wall-clock time falls on, as epoch milliseconds. "" for the time means midnight.
+ * The offset is read from Intl at that moment, so no timezone library is needed.
+ */
+export function torontoInstant(date: string, time = ''): number {
+  const { y, m, d } = parseKey(date)
+  const [hh = 0, mm = 0] = (time || '00:00').split(':').map(Number)
+  const wall = Date.UTC(y, m - 1, d ?? 1, hh, mm)
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Toronto',
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).formatToParts(new Date(wall))
+  const pick = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0)
+  const shown = Date.UTC(pick('year'), pick('month') - 1, pick('day'), pick('hour'), pick('minute'))
+  return wall - (shown - wall)
+}
+
+/** Hours from `now` until the event starts, for a dated event. */
+export const hoursUntil = (e: Pick<ShipEvent, 'date' | 'start'>, now: number): number =>
+  (torontoInstant(e.date, e.start) - now) / 3_600_000
+
+/**
+ * Words for the countdown. Within the last 48 hours it counts hours, otherwise days.
+ * "Today" and "Tomorrow" stay for the days view.
+ */
+export function countdownWords(e: Pick<ShipEvent, 'date' | 'start'>, today: string, now: number): string {
+  const hours = hoursUntil(e, now)
+  if (hours > 0 && hours <= 48) {
+    const whole = Math.floor(hours)
+    return whole === 1 ? '1 hour' : `${whole} hours`
+  }
+  const days = daysUntil(e.date, today)
+  if (days <= 0) return 'Today'
+  if (days === 1) return 'Tomorrow'
+  return `${days} days`
+}
+
+/** A short regatta name for the timeline: "Port Credit regatta" becomes "Port Credit". */
+export const shortRegattaTitle = (title: string): string =>
+  title
+    .split(/\s+/)
+    .filter((w) => !/^(regatta|sport)$/i.test(w))
+    .join(' ')
+    .trim() || title
+
+/** The regatta the team is working towards: the first dated, not cancelled, not past one. `sorted` must be sorted. */
+export function nextRegattaOf(sorted: ShipEvent[], today: string): ShipEvent | undefined {
+  return sorted.find((e) => e.type === 'regatta' && !e.cancelled && !isPast(e, today))
+}
+

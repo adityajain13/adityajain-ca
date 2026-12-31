@@ -92,7 +92,7 @@ export function PaymentsEditor({ draft, edit }: { draft: ShipContent; edit: Edit
                         aria-pressed={on}
                         onClick={() => togglePaid(p, m.id)}
                         className={`min-h-11 border px-3 text-[15px] transition ${
-                          on ? 'border-accent bg-accent font-semibold text-[#04250f]' : 'border-2 border-line text-muted hover:text-fg'
+                          on ? 'border-accent bg-accent font-semibold text-white' : 'border-2 border-line text-muted hover:text-fg'
                         }`}
                       >
                         {m.name}

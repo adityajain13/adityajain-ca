@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Answer, Member, Rsvps, ShipEvent } from '../types'
-import { DateBlock, PlaceLink, Segmented, Tag, TextBody } from '../ui'
+import { DateBlock, Expand, PlaceLink, Segmented, Tag, TextBody } from '../ui'
 import { btnSecondary, btnText } from '../styles'
 import { ANSWER_OPTIONS, dayLine, FILTERS, isPast, matchesFilter, type FilterId } from '../lib'
 
@@ -14,11 +14,28 @@ type Props = {
   notice: string
   onAnswer: (key: string, memberId: string, answer: Answer | null) => Promise<void>
   onNeedName: () => void
+  /** Set when a timeline flag is tapped: scroll to that row and flash it. */
+  focus: RowFocus | null
 }
 
-export function ScheduleTab({ events, rsvps, members, meId, calendar, today, notice, onAnswer, onNeedName }: Props) {
+export type RowFocus = { id: string; n: number }
+
+export function ScheduleTab({
+  events,
+  rsvps,
+  members,
+  meId,
+  calendar,
+  today,
+  notice,
+  onAnswer,
+  onNeedName,
+  focus,
+}: Props) {
   const [filter, setFilter] = useState<FilterId>('all')
   const [showPast, setShowPast] = useState(false)
+
+  useFocusRow(focus, filter, setFilter)
 
   // Only the filters that match an event in this list. Hidden when fewer than two would be real choices.
   const chips = FILTERS.filter((f) => f.value === 'all' || events.some((e) => matchesFilter(e.type, f.value)))
@@ -47,8 +64,8 @@ export function ScheduleTab({ events, rsvps, members, meId, calendar, today, not
                 type="button"
                 aria-pressed={on}
                 onClick={() => setFilter(f.value)}
-                className={`min-h-11 border-2 border-line px-4 text-[17px] font-semibold transition ${
-                  on ? 'bg-accent text-[#04250f]' : 'text-fg hover:bg-surface'
+                className={`min-h-11 border-2 border-line px-4 text-[17px] font-semibold transition-colors ${
+                  on ? 'bg-accent text-white' : 'btn-line text-fg'
                 }`}
               >
                 {f.label}
@@ -88,19 +105,21 @@ export function ScheduleTab({ events, rsvps, members, meId, calendar, today, not
             {showPast ? 'Hide past events' : `Show past events (${past.length})`}
           </button>
           {showPast ? (
-            <ul id="past-events" aria-label="Past events" className="flex flex-col border-t-2 border-line">
-              {past.map((e) => (
-                <EventRow
-                  key={e.id}
-                  event={e}
-                  answers={rsvps[e.id] ?? {}}
-                  members={members}
-                  meId={meId}
-                  onAnswer={onAnswer}
-                  onNeedName={onNeedName}
-                />
-              ))}
-            </ul>
+            <Expand id="past-events">
+              <ul aria-label="Past events" className="flex flex-col border-t-2 border-line">
+                {past.map((e) => (
+                  <EventRow
+                    key={e.id}
+                    event={e}
+                    answers={rsvps[e.id] ?? {}}
+                    members={members}
+                    meId={meId}
+                    onAnswer={onAnswer}
+                    onNeedName={onNeedName}
+                  />
+                ))}
+              </ul>
+            </Expand>
           ) : null}
         </div>
       ) : null}
@@ -149,7 +168,8 @@ function EventRow({
 
   return (
     <li
-      className={`grid grid-cols-[104px_minmax(0,1fr)] items-start gap-x-3 gap-y-3 border-b-2 border-line py-4 sm:items-center sm:gap-x-6 sm:py-5 ${
+      id={`row-${event.id}`}
+      className={`row grid grid-cols-[104px_minmax(0,1fr)] items-start gap-x-3 gap-y-3 border-b-2 border-line py-4 sm:items-center sm:gap-x-6 sm:py-5 ${
         canAnswer ? 'sm:grid-cols-[150px_minmax(0,1fr)_240px]' : 'sm:grid-cols-[150px_minmax(0,1fr)]'
       }`}
     >
@@ -189,13 +209,43 @@ function EventRow({
             </button>
           ) : null}
           {showNames ? (
-            <div className="flex flex-col gap-1 text-[17px]">
-              <p>In: {ins.length ? ins.map((m) => m.name).join(', ') : 'No one yet'}</p>
-              <p>Maybe: {maybes.length ? maybes.map((m) => m.name).join(', ') : 'No one yet'}</p>
-            </div>
+            <Expand>
+              <div className="flex flex-col gap-1 text-[17px]">
+                <p>In: {ins.length ? ins.map((m) => m.name).join(', ') : 'No one yet'}</p>
+                <p>Maybe: {maybes.length ? maybes.map((m) => m.name).join(', ') : 'No one yet'}</p>
+              </div>
+            </Expand>
           ) : null}
         </div>
       ) : null}
     </li>
   )
+}
+
+/**
+ * Scrolls to the row a marker points at and flashes it. A filter that hides the row is reset first.
+ * The flash is a class that comes off after its animation, so it never sticks.
+ */
+export function useFocusRow(focus: RowFocus | null, filter: FilterId, setFilter: (f: FilterId) => void) {
+  const handled = useRef<RowFocus | null>(null)
+
+  useEffect(() => {
+    if (!focus || handled.current === focus) return
+    if (filter !== 'all') {
+      setFilter('all')
+      return
+    }
+    handled.current = focus
+    const el = document.getElementById(`row-${focus.id}`)
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    el.classList.remove('row-flash')
+    void el.offsetWidth
+    el.classList.add('row-flash')
+    const timer = window.setTimeout(() => el.classList.remove('row-flash'), 1600)
+    return () => {
+      window.clearTimeout(timer)
+      el.classList.remove('row-flash')
+    }
+  }, [focus, filter, setFilter])
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Member } from '../types'
 import { btnSecondary, btnText, input } from '../styles'
+import { Expand } from '../ui'
 
 export const WHO_ID = 'who-picker'
 
@@ -55,7 +56,8 @@ export function WhoAreYou({
         </button>
       </div>
       {open ? (
-        <div id={`${WHO_ID}-list`} className="flex flex-col gap-3 pt-4">
+        <Expand id={`${WHO_ID}-list`}>
+        <div className="flex flex-col gap-3 pt-4">
           <input
             type="search"
             aria-label="Search names"
@@ -75,7 +77,7 @@ export function WhoAreYou({
                     onOpenChange(false)
                     setQuery('')
                   }}
-                  className={`${btnSecondary} w-full justify-start ${m.id === meId ? 'bg-accent' : ''}`}
+                  className={`${btnSecondary} w-full justify-start ${m.id === meId ? 'bg-accent text-white' : ''}`}
                 >
                   {m.name}
                 </button>
@@ -84,6 +86,7 @@ export function WhoAreYou({
           </ul>
           {matches.length === 0 ? <p className="text-[17px]">No names match.</p> : null}
         </div>
+        </Expand>
       ) : null}
     </section>
   )
