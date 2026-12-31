@@ -157,7 +157,7 @@ export class ShipStore {
   }
 
   private async snapshot(): Promise<Snapshot> {
-    const doc = (await this.storage.get<ShipDoc>('doc')) ?? EMPTY_DOC
+    const doc = withPayEmail((await this.storage.get<ShipDoc>('doc')) ?? EMPTY_DOC)
     const rsvps = (await this.storage.get<Rsvps>('rsvps')) ?? {}
     const codeVersion = (await this.storage.get<number>('codeVersion')) ?? 0
     return { doc, rsvps, codeVersion }
@@ -172,12 +172,12 @@ export class ShipStore {
     if (problem) return json({ error: problem }, 400)
     const summary = summaryOf(body.summary, DEFAULT_SUMMARY)
     if (summary === null) return json({ error: 'The summary is too long.' }, 400)
-    const content = cleanContent(body.content as ShipContent)
 
     const cur = await this.snapshot()
     if (baseVersion !== cur.doc.version) {
       return json({ error: 'Someone saved changes since you loaded the page.', current: cur.doc }, 409)
     }
+    const content = cleanContent(keepPayEmail(body.content as ShipContent, cur.doc.payEmail))
     return this.commit(cur, content, cur.rsvps, actorOf(body.email), summary)
   }
 
@@ -196,14 +196,14 @@ export class ShipStore {
     const old = await this.storage.get<HistoryRecord>(`history:${version}`)
     if (!old) return json({ error: 'That version is no longer kept.' }, 404)
 
-    // The team code stays as it is now. Changing it is never undone by going back.
+    // The team code and the e-Transfer email stay as they are now. Changing them is never undone by going back.
     const content: ShipContent = {
       season: old.doc.season,
       bio: old.doc.bio,
       passcode: cur.doc.passcode,
       notice: old.doc.notice,
       estimates: old.doc.estimates,
-      howToPay: old.doc.howToPay,
+      payEmail: cur.doc.payEmail,
       events: old.doc.events,
       costs: old.doc.costs,
       payments: old.doc.payments,
@@ -420,6 +420,20 @@ function overlayRsvps(old: Rsvps, current: Rsvps, now: ShipDoc): Rsvps {
 }
 
 const withoutPasscode = (doc: ShipDoc): ShipDoc => ({ ...doc, passcode: '' })
+
+/**
+ * Pages saved before payEmail existed have no such field, and some still carry the old free-text howToPay.
+ * Reads give the current shape: payEmail is "" until someone sets it, and howToPay is dropped.
+ */
+function withPayEmail(doc: ShipDoc): ShipDoc {
+  const out: ShipDoc = { ...doc, payEmail: typeof doc.payEmail === 'string' ? doc.payEmail : '' }
+  delete (out as Obj).howToPay
+  return out
+}
+
+/** A save with no payEmail comes from a tab that was open before the field existed. It keeps the stored address. */
+const keepPayEmail = (content: ShipContent, current: string): ShipContent =>
+  content.payEmail === undefined ? { ...content, payEmail: current } : content
 
 async function readStoreBody(request: Request): Promise<Obj> {
   try {
@@ -656,7 +670,7 @@ async function pageData(env: ShipEnv, snap: Snapshot | null, teamAccess: boolean
       updatedAt: doc.updatedAt,
       notice: doc.notice,
       estimates: doc.estimates,
-      howToPay: doc.howToPay,
+      payEmail: doc.payEmail,
       events: doc.events.map(teamEvent),
       costs: doc.costs.map(teamGroup),
       members: doc.members.map((m) => ({ id: m.id, name: m.name })),

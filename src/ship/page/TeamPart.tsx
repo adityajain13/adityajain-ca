@@ -34,6 +34,9 @@ export function TeamPart({ team, calc, editor, meId, tab, onTab, onPickMe, onAns
   const events = sortEvents(team.events)
   const next = nextDated(events, today)
   const regatta = events.find((e) => e.type === 'regatta' && !e.cancelled && !isPast(e, today))
+  // The Next up band shows the e-Transfer address only when the next thing is a deadline with a payment due that day.
+  const payNow =
+    next?.type === 'deadline' && team.payEmail !== '' && team.payments.some((p) => p.due !== '' && p.due === next.date)
   const regattaIn = regatta ? Object.values(team.rsvps[regatta.id] ?? {}).filter((a) => a === 'in').length : 0
   const updated = formatStamp(team.updatedAt)
 
@@ -56,6 +59,7 @@ export function TeamPart({ team, calc, editor, meId, tab, onTab, onPickMe, onAns
           today={today}
           regatta={regatta}
           regattaIn={regattaIn}
+          payEmail={payNow ? team.payEmail : ''}
           className={tab === 'costs' ? 'flex-1' : ''}
         />
         <CostPanel calc={calc} estimates={team.estimates} onOpenCosts={() => onTab('costs')} className={costClass} />
@@ -97,7 +101,7 @@ export function TeamPart({ team, calc, editor, meId, tab, onTab, onPickMe, onAns
               />
             ) : null}
             {tab === 'costs' ? (
-              <CostsTab calc={calc} estimates={team.estimates} payments={team.payments} howToPay={team.howToPay} />
+              <CostsTab calc={calc} estimates={team.estimates} payments={team.payments} payEmail={team.payEmail} />
             ) : null}
             {tab === 'team' ? (
               <TeamTab

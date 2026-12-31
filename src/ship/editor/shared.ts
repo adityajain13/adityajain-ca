@@ -24,7 +24,7 @@ export const contentOf = (x: ShipContent): ShipContent => ({
   passcode: x.passcode,
   notice: x.notice,
   estimates: x.estimates,
-  howToPay: x.howToPay,
+  payEmail: x.payEmail,
   events: x.events,
   costs: x.costs,
   payments: x.payments,

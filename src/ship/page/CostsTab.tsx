@@ -5,15 +5,16 @@ import { Stepper, Switch } from '../ui'
 import { btnText, card, h3 } from '../styles'
 import { lowerFirst, shortDate, ways } from '../lib'
 import { STEP_MAX, STEP_MIN, type CostCalc, type CostRow } from './costCalc'
+import { PayEmail } from './PayEmail'
 
 type Props = {
   calc: CostCalc
   estimates: boolean
   payments: Omit<Payment, 'paid'>[]
-  howToPay: string
+  payEmail: string
 }
 
-export function CostsTab({ calc, estimates, payments, howToPay }: Props) {
+export function CostsTab({ calc, estimates, payments, payEmail }: Props) {
   return (
     <div className="flex flex-col gap-12">
       {estimates ? (
@@ -63,14 +64,16 @@ export function CostsTab({ calc, estimates, payments, howToPay }: Props) {
         )}
       </section>
 
-      {howToPay ? (
-        <section aria-labelledby="pay-heading" className="flex flex-col gap-3">
-          <h3 id="pay-heading" className={h3}>
-            How to pay
-          </h3>
-          <p className="text-[18px] leading-relaxed whitespace-pre-line">{howToPay}</p>
-        </section>
-      ) : null}
+      <section aria-labelledby="pay-heading" className="flex flex-col gap-4">
+        <h3 id="pay-heading" className={h3}>
+          How to pay
+        </h3>
+        {payEmail ? (
+          <PayEmail email={payEmail} />
+        ) : (
+          <p className="text-[18px]">Send an Interac e-Transfer to the team email.</p>
+        )}
+      </section>
     </div>
   )
 }

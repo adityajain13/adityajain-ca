@@ -4,7 +4,7 @@
 import { EVENT_TYPES, sortEvents, type ShipContent } from './types'
 
 export const LIMITS = { events: 400, groups: 20, items: 40, payments: 40, members: 100, cards: 30 } as const
-export const CHARS = { short: 160, name: 60, long: 2000, body: 4000, time: 5, day: 10, code: 60 } as const
+export const CHARS = { short: 160, name: 60, long: 2000, body: 4000, time: 5, day: 10, code: 60, email: 160 } as const
 const MIN_CODE = 6
 export const MAX_ITEM_TOTAL = 1_000_000
 export const MAX_PEOPLE = 200
@@ -15,6 +15,7 @@ const RESERVED = new Set(['__proto__', 'constructor', 'prototype'])
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/
 const MONTH = /^\d{4}-\d{2}$/
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
+const PLAIN_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 class Problem extends Error {}
 
@@ -102,6 +103,11 @@ export function isClockTime(t: string): boolean {
   return TIME.test(t)
 }
 
+/** "" (no e-Transfer email set yet) or one plain address: one @, a dot in the domain, no spaces. */
+export function isPayEmail(t: string): boolean {
+  return t === '' || (t.length <= CHARS.email && PLAIN_EMAIL.test(t))
+}
+
 function timeOf(v: unknown, what: string): string {
   const t = textOf(v, what, CHARS.time)
   if (t !== '' && !TIME.test(t)) fail(`${what} must look like 18:30.`)
@@ -180,7 +186,10 @@ function checkContent(x: unknown) {
 
   textOf(c.notice, 'Notice', CHARS.long)
   boolOf(c.estimates, 'Estimates')
-  textOf(c.howToPay, 'How to pay', CHARS.long)
+  // Older pages have no payEmail, and an old editor tab may still send howToPay. Both are accepted; howToPay is ignored.
+  if (c.payEmail !== undefined) {
+    if (typeof c.payEmail !== 'string' || !isPayEmail(c.payEmail.trim())) fail("The e-Transfer email doesn't look right.")
+  }
 
   const events = listOf(c.events, 'Events', LIMITS.events)
   events.forEach((e, i) => checkEvent(e, i + 1))
@@ -228,7 +237,7 @@ export function cleanContent(x: ShipContent): ShipContent {
     passcode: x.passcode.trim(),
     notice: x.notice.trim(),
     estimates: x.estimates,
-    howToPay: x.howToPay.trim(),
+    payEmail: String(x.payEmail ?? '').trim(),
     events: sortEvents(
       x.events.map((e) => ({
         id: e.id,

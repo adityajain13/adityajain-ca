@@ -58,12 +58,17 @@ export function GeneralEditor({ draft, edit }: { draft: ShipContent; edit: Edit 
           checked={draft.estimates}
           onChange={(v) => edit((d) => ({ ...d, estimates: v }))}
         />
-        <Field label="How to pay" hint="Shown on the costs tab. Web addresses become links.">
-          <textarea
-            className={textarea}
-            rows={4}
-            value={draft.howToPay}
-            onChange={(e) => edit((d) => ({ ...d, howToPay: e.target.value }))}
+        <Field label="e-Transfer email" hint="Shown on the costs tab with a Copy button.">
+          <input
+            className={input}
+            type="text"
+            inputMode="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            autoComplete="off"
+            spellCheck={false}
+            value={draft.payEmail}
+            onChange={(e) => edit((d) => ({ ...d, payEmail: e.target.value }))}
           />
         </Field>
       </div>

@@ -66,7 +66,8 @@ export type ShipDoc = {
   passcode: string
   notice: string
   estimates: boolean
-  howToPay: string
+  /** The team's Interac e-Transfer email, or "". Shown on the costs tab with a Copy button. */
+  payEmail: string
   events: ShipEvent[]
   costs: CostGroup[]
   payments: Payment[]
@@ -92,7 +93,7 @@ export type PublicView = {
 /** What someone with the team code sees. No passcode, no record of who has paid. */
 export type TeamView = Pick<
   ShipDoc,
-  'updatedAt' | 'notice' | 'estimates' | 'howToPay' | 'events' | 'costs' | 'members' | 'raceDay'
+  'updatedAt' | 'notice' | 'estimates' | 'payEmail' | 'events' | 'costs' | 'members' | 'raceDay'
 > & {
   payments: Omit<Payment, 'paid'>[]
   rsvps: Rsvps
@@ -113,7 +114,7 @@ export const EMPTY_CONTENT: ShipContent = {
   passcode: '',
   notice: '',
   estimates: true,
-  howToPay: '',
+  payEmail: '',
   events: [],
   costs: [],
   payments: [],
