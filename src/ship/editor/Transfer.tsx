@@ -40,13 +40,15 @@ export function Transfer({
       setMessage("That file isn't valid JSON.")
       return
     }
-    const problem = validateContent(parsed)
+    // Fill in what the file leaves out before checking it, so a file without a team code or email still imports.
+    const isObject = typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+    const merged = isObject ? mergeImport(parsed as ShipContent, draft) : { content: parsed as ShipContent, notes: [] }
+    const problem = validateContent(merged.content)
     if (problem) {
       setPending(null)
       setMessage(problem)
       return
     }
-    const merged = mergeImport(parsed as ShipContent, draft)
     setPending({ content: cleanContent(merged.content), notes: merged.notes })
   }
 
