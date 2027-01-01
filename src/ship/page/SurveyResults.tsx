@@ -28,7 +28,7 @@ export function SurveyResults({ survey }: { survey: Survey }) {
               {multi ? <p className="text-[16px]">People could pick more than one.</p> : null}
             </div>
             {multi ? (
-              <Ranked options={q.options} />
+              <Ranked options={q.options} responses={survey.responses} />
             ) : (
               <ul className="flex flex-col gap-3">
                 {q.options.map((o) => (
@@ -44,15 +44,18 @@ export function SurveyResults({ survey }: { survey: Survey }) {
 }
 
 // Most picked first. Ties keep the order of the survey.
-function Ranked({ options }: { options: SurveyOption[] }) {
+function Ranked({ options, responses }: { options: SurveyOption[]; responses: number }) {
   const ranked = [...options].sort((a, b) => b.votes - a.votes)
   return (
     <ul className="border-y-2 border-line">
       {ranked.map((o) => (
         <li key={o.id} className="flex items-center gap-4 border-b-2 border-line py-2.5 last:border-b-0">
-          <span className="w-10 shrink-0 text-right text-[30px] leading-none font-bold text-accent tabular-nums">
-            {o.votes}
-            <span className="sr-only"> votes:</span>
+          <span className="min-w-[4.5rem] shrink-0 text-right leading-none font-bold whitespace-nowrap tabular-nums">
+            <span className="text-[30px] text-accent">{o.votes}</span>
+            <span aria-hidden="true" className="text-[18px]">
+              /{responses}
+            </span>
+            <span className="sr-only"> of {responses}:</span>
           </span>
           <span className="min-w-0 text-[17px] font-semibold [overflow-wrap:anywhere]">{o.label}</span>
         </li>
