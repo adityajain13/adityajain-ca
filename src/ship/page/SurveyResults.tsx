@@ -19,12 +19,14 @@ export function SurveyResults({ survey }: { survey: Survey }) {
       </div>
       {survey.questions.map((q) => {
         const top = Math.max(0, ...q.options.map((o) => o.votes))
+        // More votes than people means people could pick several, so no option is singled out and every bar is solid.
+        const multi = q.options.reduce((sum, o) => sum + o.votes, 0) > survey.responses
         return (
           <div key={q.id} className="flex flex-col gap-3">
             <p className="text-[19px] font-bold">{q.question}</p>
             <ul className="flex flex-col gap-3">
               {q.options.map((o) => (
-                <Bar key={o.id} option={o} responses={survey.responses} top={top > 0 && o.votes === top} />
+                <Bar key={o.id} option={o} responses={survey.responses} solid={multi || (top > 0 && o.votes === top)} />
               ))}
             </ul>
           </div>
@@ -34,7 +36,7 @@ export function SurveyResults({ survey }: { survey: Survey }) {
   )
 }
 
-function Bar({ option, responses, top }: { option: SurveyOption; responses: number; top: boolean }) {
+function Bar({ option, responses, solid }: { option: SurveyOption; responses: number; solid: boolean }) {
   const reduce = prefersReducedMotion()
   const ref = useRef<HTMLLIElement>(null)
   const [shown, setShown] = useState(reduce)
@@ -71,7 +73,7 @@ function Bar({ option, responses, top }: { option: SurveyOption; responses: numb
       </div>
       <div className="h-6 border-2 border-line bg-[#fdf1f1]" aria-hidden="true">
         <div
-          className={`survey-fill h-full ${top ? 'bg-accent' : 'bg-[#ff9d9d]'}`}
+          className={`survey-fill h-full ${solid ? 'bg-accent' : 'bg-[#ff9d9d]'}`}
           style={
             {
               '--pct': `${pct}%`,
