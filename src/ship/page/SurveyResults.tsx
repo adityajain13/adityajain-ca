@@ -18,17 +18,24 @@ export function SurveyResults({ survey }: { survey: Survey }) {
         {survey.note ? <p className="text-[17px] whitespace-pre-line">{survey.note}</p> : null}
       </div>
       {survey.questions.map((q) => {
-        const top = Math.max(0, ...q.options.map((o) => o.votes))
-        // More votes than people means people could pick several, so no option is singled out and every bar is solid.
+        // More votes than people means people could pick several. Those questions get a ranked list instead of bars.
         const multi = q.options.reduce((sum, o) => sum + o.votes, 0) > survey.responses
+        const top = Math.max(0, ...q.options.map((o) => o.votes))
         return (
           <div key={q.id} className="flex flex-col gap-3">
-            <p className="text-[19px] font-bold">{q.question}</p>
-            <ul className="flex flex-col gap-3">
-              {q.options.map((o) => (
-                <Bar key={o.id} option={o} responses={survey.responses} solid={multi || (top > 0 && o.votes === top)} />
-              ))}
-            </ul>
+            <div>
+              <p className="text-[19px] font-bold">{q.question}</p>
+              {multi ? <p className="text-[16px]">People could pick more than one.</p> : null}
+            </div>
+            {multi ? (
+              <Ranked options={q.options} />
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {q.options.map((o) => (
+                  <Bar key={o.id} option={o} responses={survey.responses} top={top > 0 && o.votes === top} />
+                ))}
+              </ul>
+            )}
           </div>
         )
       })}
@@ -36,7 +43,25 @@ export function SurveyResults({ survey }: { survey: Survey }) {
   )
 }
 
-function Bar({ option, responses, solid }: { option: SurveyOption; responses: number; solid: boolean }) {
+// Most picked first. Ties keep the order of the survey.
+function Ranked({ options }: { options: SurveyOption[] }) {
+  const ranked = [...options].sort((a, b) => b.votes - a.votes)
+  return (
+    <ul className="border-y-2 border-line">
+      {ranked.map((o) => (
+        <li key={o.id} className="flex items-center gap-4 border-b-2 border-line py-2.5 last:border-b-0">
+          <span className="w-10 shrink-0 text-right text-[30px] leading-none font-bold text-accent tabular-nums">
+            {o.votes}
+            <span className="sr-only"> votes:</span>
+          </span>
+          <span className="min-w-0 text-[17px] font-semibold [overflow-wrap:anywhere]">{o.label}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Bar({ option, responses, top }: { option: SurveyOption; responses: number; top: boolean }) {
   const reduce = prefersReducedMotion()
   const ref = useRef<HTMLLIElement>(null)
   const [shown, setShown] = useState(reduce)
@@ -73,7 +98,7 @@ function Bar({ option, responses, solid }: { option: SurveyOption; responses: nu
       </div>
       <div className="h-6 border-2 border-line bg-[#fdf1f1]" aria-hidden="true">
         <div
-          className={`survey-fill h-full ${solid ? 'bg-accent' : 'bg-[#ff9d9d]'}`}
+          className={`survey-fill h-full ${top ? 'bg-accent' : 'bg-[#ff9d9d]'}`}
           style={
             {
               '--pct': `${pct}%`,
